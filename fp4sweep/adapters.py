@@ -196,17 +196,22 @@ def ebay(sleep: float = 6.0):
             print(f"  [ebay] Browse API failed ({str(e)[:100]}), ladder takes over",
                   flush=True)
     # The Browse API only answers fixed-price + best-offer: auctions exist
-    # nowhere in it. The HTML search pages do carry them, so the ladder runs
-    # on EVERY crawl now, not only as the API's fallback (auctions have been
-    # missing from the board since the API route shipped 2026-11).
-    # search listing pages answer through the ladder; item pages do not
-    for term in EBAY_TERMS:
+    # nowhere in it. The HTML search pages do carry them, so this pass is the
+    # only way auctions reach the board. But eBay geo-walls HTML search from
+    # Oman (re-confirmed 2026-12-01 cold + warmed profiles: identical
+    # 1,739-byte shell on every rung), so running all ~70 terms through the
+    # wall adds 8+ minutes and ZERO rows to every crawl - and the crawl dies
+    # at TimeoutStartSec=50min, which would skip verify AND export.
+    # Probe one term per crawl; the full auction pass resumes the moment
+    # the wall lifts (egress change, or eBay relaxing Oman).
+    def _ladder(term: str) -> list:
         url = ("https://www.ebay.com/sch/i.html?" + urlencode(
             {"_nkw": term, "_sop": 15, "LH_PrefLoc": ""}) + "&_ipg=60")
         try:
             body, rung = get(url)
         except FetchError:
-            continue
+            return []
+        out = []
         pairs = re.findall(
             r'href="(https://www\.ebay\.com/itm/\d+)[^"]*"[^>]*>.{0,600}?'
             r'<span[^>]*(?:s-item__title|s-link__title)[^>]*>(?:<span[^>]*>[^<]*</span>)?'
@@ -221,11 +226,22 @@ def ebay(sleep: float = 6.0):
             if not pp:
                 continue
             clean = re.sub(r"<[^>]+>", "", title)
-            yield Candidate(source="ebay", ext_id=item_url.rsplit("/", 1)[-1],
-                            url=item_url, title=clean, price=pp[0],
-                            currency=pp[1], country="us",
-                            condition="used" if re.search(r"used|pre-?own", clean, re.I) else "",
-                            evidence=rung, meta={"term": term})
+            out.append(Candidate(source="ebay",
+                                 ext_id=item_url.rsplit("/", 1)[-1],
+                                 url=item_url, title=clean, price=pp[0],
+                                 currency=pp[1], country="us",
+                                 condition="used" if re.search(r"used|pre-?own", clean, re.I) else "",
+                                 evidence=rung, meta={"term": term}))
+        return out
+
+    got = _ladder(EBAY_TERMS[0])
+    yield from got
+    if not got:
+        print("  [ebay] search page walled: auction pass skipped", flush=True)
+        return
+    time.sleep(sleep)
+    for term in EBAY_TERMS[1:]:
+        yield from _ladder(term)
         time.sleep(sleep)
 
 # ---------------------------------------------------------------- AliExpress

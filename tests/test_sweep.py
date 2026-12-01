@@ -404,5 +404,62 @@ class PageRunTest(unittest.TestCase):
         self.assertIn("aliexpress:1", [r["key"] for r in store.active()])
 
 
+class EbayKeyTest(unittest.TestCase):
+    """The Browse API answers itemId "v1|<numeric>|0"; the write key must be
+    the NUMERIC id or the same item exists under two keys (the 2026-12-01
+    re-key incident: 3,662 live duplicates, verdicts and history orphaned)."""
+
+    ITEM = {"itemId": "v1|100833522147|0", "title": "RTX 3090 24GB",
+            "price": {"value": "500.00", "currency": "USD"},
+            "conditionDescription": "used",
+            "itemLocation": {"country": "US"},
+            "link": {"href": "https://www.ebay.com/itm/100833522147"},
+            "shippingOptions": [{}]}
+
+    PAGE = ('<li><a href="https://www.ebay.com/itm/999?_from=R40">'
+            '<span class="s-item__title"><span class="icon">i</span>'
+            'Nvidia RTX 3090 24GB Founders</span>'
+            '<span role="heading" class="s-item__price"><span>$500.00</span>'
+            '</span></a></li>')
+
+    def test_api_ext_id_is_numeric(self):
+        from fp4sweep import ebay_api
+        with mock.patch.object(ebay_api, "available", return_value=True), \
+                mock.patch.object(ebay_api, "search",
+                                  side_effect=lambda *a, **k: iter([dict(self.ITEM)])), \
+                mock.patch.object(adapters, "get",
+                                  side_effect=adapters.FetchError("walled")), \
+                mock.patch("time.sleep"):
+            cands = list(adapters.ebay())
+        self.assertTrue(cands)
+        self.assertEqual({c.ext_id for c in cands}, {"100833522147"})
+        self.assertTrue(all(c.url.endswith("/itm/100833522147") for c in cands))
+
+    def test_walled_ladder_probes_once_and_gives_up(self):
+        # geo-walled eBay must not cost a full EBAY_TERMS walk per crawl:
+        # one probe term, then skip (this saved ~8 min inside the 50 min
+        # unit timeout, whose SIGTERM would skip verify AND export)
+        from fp4sweep import ebay_api
+        with mock.patch.object(ebay_api, "available", return_value=False), \
+                mock.patch.object(adapters, "get",
+                                  side_effect=adapters.FetchError("walled")) as g, \
+                mock.patch("time.sleep"):
+            cands = list(adapters.ebay())
+        self.assertEqual(cands, [])
+        self.assertEqual(g.call_count, 1)
+
+    def test_unwalled_ladder_walks_every_term(self):
+        # the probe only gates the SKIP; when search answers, all terms run
+        from fp4sweep import ebay_api
+        with mock.patch.object(ebay_api, "available", return_value=False), \
+                mock.patch.object(adapters, "get",
+                                  return_value=(self.PAGE, "direct")) as g, \
+                mock.patch("time.sleep"):
+            cands = list(adapters.ebay())
+        self.assertEqual(g.call_count, len(adapters.EBAY_TERMS))
+        self.assertEqual(cands[0].ext_id, "999")
+        self.assertEqual(cands[0].price, 500.0)
+
+
 if __name__ == "__main__":
     unittest.main()
