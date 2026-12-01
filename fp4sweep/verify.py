@@ -16,8 +16,12 @@ from pathlib import Path
 
 GATEWAY = "http://127.0.0.1:4100/v1/chat/completions"
 KEY_FILE = Path.home() / ".config" / "opencode" / "litellm.key"
-MODEL = "gemini-flash"
-FALLBACK = "deepseek-4.1-flash"   # same job, different upstream
+# 2026-12-01: the old pair died silently for 10 days - gemini-flash lost all
+# its deployments (400) and deepseek-4.1-flash's upstream ran out of balance
+# (402). home (inkling 2 mini, friday, self-hosted = free) is the workhorse
+# for this bounded JSON job; claude-haiku-5-5 is the quality backstop.
+MODEL = "home"
+FALLBACK = "claude-haiku-5-5"
 
 PROMPT = """You vet marketplace listings for someone buying AI inference hardware.
 Today is {today}. Your training data may be older than these products: ALL of
