@@ -275,6 +275,17 @@
   patterns:
     - "2080\\s*ti.{0,30}22\\s*g"
     - "22\\s*g.{0,30}2080\\s*ti"
+- id: rtx3080_20
+  name: RTX 3080 20GB (mod/turbo)
+  vram: 20
+  min_vram: 20   # the 20GB mod IS the family; stock 3080 is 10/12GB
+  fp: fp16
+  bw: 760
+  floor_usd: 400
+  reject: ["laptop", "notebook", "mobile"]
+  patterns:
+    - "3080.{0,20}20\\s*g"
+    - "20\\s*g.{0,20}3080"
 - id: rtx3090
   name: RTX 3090 / 3090 Ti
   vram: 24
@@ -349,6 +360,16 @@
     - "agx\\s*orin"
 
 # ---------------- AMD
+- id: mi350p
+  name: Instinct MI350P 144GB
+  vram: 144
+  fp: fp4
+  bw: 4100   # TechPowerUp/AMD: 4096-bit HBM3e, ~4.1 TB/s
+  floor_usd: 20000
+  note: 600 W dual-slot FHFL, native MXFP4, retail since Nov 2026; first
+    eBay listings $25-30k, watch for the price to fall
+  patterns:
+    - "mi\\s*350\\s*p\\b"
 - id: mi325x
   name: Instinct MI325X
   vram: 256
@@ -498,6 +519,16 @@
     - ["\\b16\\s*g", 16]   # A16-PCIE-16GB single-chip SKU: below MIN_VRAM
   patterns:
     - "\\ba16\\b"
+- id: arcb50
+  name: Arc Pro B50 16GB
+  vram: 16
+  min_vram: 16
+  fp: fp16
+  bw: 456
+  floor_usd: 400
+  note: cheapest new Xe2 card; 16GB = 7-8B Q4 territory
+  patterns:
+    - "arc\\s*pro\\s*b50"
 - id: arcb60
   name: Arc Pro B60 (24 / dual 48)
   vram: 24
