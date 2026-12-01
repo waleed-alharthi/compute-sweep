@@ -158,7 +158,13 @@ def gpu_count(title: str) -> int:
                   r"(?!\s*(?:avail|in\s*stock|left|ready))", t)
     if m:
         return int(m.group(1))
-    m = re.search(r"\b(\d)\s*x\s*(?:nvidia|asus|msi|gigabyte|pny|zotac)?\s*(?:rtx|geforce|tesla|\d{3,4})", t)
+    # "4x NVIDIA Quadro RTX 6000" / "8x Intel Gaudi 2": a brand and up to two
+    # descriptor words may sit between the count and the hardware word, and the
+    # hardware word must not be a storage size ("4x 480GB SSD RTX 4090" is one
+    # card and four drives, and gpu_count must not call that a 4-way pile)
+    m = re.search(r"\b(\d)\s*x\s*(?:(?:nvidia|asus|msi|gigabyte|pny|zotac|intel|amd)"
+                  r"\s+)?(?:[a-z]{3,12}\s+){0,2}?(?:rtx|geforce|tesla|quadro|gaudi"
+                  r"|instinct|mi\d{2,3}|\d{3,4}(?![a-z0-9]))", t)
     if m:
         return int(m.group(1))
     for word, n in _WORD_COUNTS.items():
@@ -422,8 +428,8 @@ class Store:
                  usd: float | None = None) -> None:
         """Record an item-page check. A price for the option the title names
         replaces the search card's (usually the cheapest SKU's) price."""
-        r = self.db.execute("SELECT price, usd, vram, ship FROM listings "
-                            "WHERE key=?", (key,)).fetchone()
+        r = self.db.execute("SELECT price, usd, vram, ship, catalog_id, title, "
+                            "units FROM listings WHERE key=?", (key,)).fetchone()
         if r is None:
             return
         if usd and r["vram"]:
@@ -433,6 +439,19 @@ class Store:
                 "landed_per_gb=?, page_usd=?, page_src_price=? WHERE key=?",
                 (usd, land, round(usd / r["vram"], 2), round(land / r["vram"], 2),
                  usd, r["price"], key))
+            # the page can name a price the floor would never have let in: the
+            # search card advertises $3,000 and the option the title names is
+            # $28. The old verdict was made against the card's price, so the
+            # floor has to be re-applied here or it reaches the board unchecked
+            entry = None
+            for e in load_catalog():
+                if e["id"] == r["catalog_id"]:
+                    entry = e
+                    break
+            fl = eff_floor(entry, r["title"])
+            if fl and usd / max(r["units"] or 1, 1) < fl:
+                self.db.execute("UPDATE listings SET verdict='no', needs=? "
+                                "WHERE key=?", ("page price under floor", key))
         self.db.execute("UPDATE listings SET page_ts=?, page_ok=?, page_note=? "
                         "WHERE key=?", (time.time(), int(ok), note[:200], key))
         self.db.commit()

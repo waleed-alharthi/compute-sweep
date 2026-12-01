@@ -102,6 +102,12 @@ class GpuCountTest(unittest.TestCase):
             ("NVIDIA DGX Spark 128GB - NEW/SEALED - 4 UNITS AVAILABLE", 1),
             ("Lot of 4 units RTX 3090", 4),
             ("4x RTX 5090 workstation", 4),
+            # a brand and a product word sit between the count and the part
+            ("4x NVIDIA Quadro RTX 6000 24GB Liquid-Cooled GPU Array", 4),
+            ("Supermicros SYS-820GH-TNR2 8U Server 8x Intel Gaudi 2", 8),
+            ("2x AMD Radeon Instinct MI50 32GB", 2),
+            # four drives beside one card is still one card
+            ("RTX 4090 24GB 4x 480GB SSD", 1),
             ("RTX A6000 48GB 300W Dual-slot", 1),
         ]:
             with self.subTest(title=title):
@@ -233,6 +239,36 @@ class FloorTest(unittest.TestCase):
         store.set_verdict("t:1", True, 1, 48, "Quadro RTX 8000", "test")
         self.assertEqual(db.execute("SELECT verdict FROM listings").fetchone()[0],
                          "no")
+
+    def test_a_page_price_under_the_floor_leaves_the_board(self):
+        # the bless was made against the search card's price; when the item
+        # page names a cheaper option the floor has to be re-applied
+        db, store = self._store("NVIDIA Quadro RTX 6000 24GB GDDR6 Graphics Card",
+                                1100.0)
+        store.set_verdict("t:1", True, 1, 24, "Turing 24GB card", "test")
+        self.assertEqual(db.execute("SELECT verdict FROM listings").fetchone()[0],
+                         "yes")
+        store.set_page("t:1", True, "option price", 28.0)
+        row = db.execute("SELECT verdict, needs FROM listings").fetchone()
+        self.assertEqual(row[0], "no")
+        self.assertEqual(row[1], "page price under floor")
+
+    def test_condition_words_do_not_reject_a_real_mac(self):
+        # used-hardware copy says "surface scuffs" all day; only the Microsoft
+        # product line may veto an Apple machine, and every pattern in the
+        # catalog must survive YAML escaping ("\b" is a backspace in YAML)
+        for t in ["Apple Mac mini M4 Pro 24GB 512GB SSD - surface scuffing",
+                  "MacBook Pro 16-inch M4 Max 128GB, no surface scratches"]:
+            with self.subTest(title=t):
+                self.assertIsNotNone(match_catalog(t, CATALOG)[0])
+        self.assertIsNone(match_catalog(
+            "Microsoft Surface Laptop 15 24GB RTX A1000", CATALOG)[0])
+        for e in CATALOG:
+            for key in ("patterns", "loose", "reject"):
+                for p in e.get(key) or []:
+                    if any(ord(ch) < 0x20 for ch in p):
+                        self.fail(f"{e['id']} {key}: unescaped control char "
+                                  f"in {p!r}")
 
     def test_bare_brand_words_reject_the_wrong_gaudi(self):
         # "gaudi\b(?!\s*3)" also matches the Italian BURNER brand and an

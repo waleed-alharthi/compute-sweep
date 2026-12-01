@@ -607,7 +607,14 @@
   fp: fp16
   bw: 819
   floor_usd: 2200
-  reject: ["predator", "helios", "nitro", "legion", "thinkpad", "zephyrus", "rog\b", "asus", "acer", "msi\b", "gigabyte", "surface", "dell", "hp\b", "lenovo", "razer", "zamiana", "wymiana"]   # a PC brand or a Polish trade ad (Zamiana na macbook pro) is not an Apple machine
+  # A PC brand or a Polish trade ad ("Zamiana na macbook pro" = swap for a
+  # MacBook Pro) is not an Apple machine. "surface" is only the Microsoft
+  # product line: used-hardware copy says "surface scratches" all day, and
+  # the double backslashes matter - YAML reads "\b" as a backspace.
+  reject: ["predator", "helios", "nitro", "legion", "thinkpad", "zephyrus",
+           "rog\\b", "asus", "acer", "msi\\b", "gigabyte", "dell", "hp\\b",
+           "lenovo", "razer", "zamiana", "wymiana",
+           "surface\\s*(?:pro|laptop|book|go|studio)"]
   patterns:
     - "mac\\s*studio"
   vram_overrides:
@@ -625,7 +632,14 @@
   fp: fp16
   bw: 307   # M5 Pro; the M6 base chip runs 153-170 GB/s (apple.com specs)
   floor_usd: 700
-  reject: ["predator", "helios", "nitro", "legion", "thinkpad", "zephyrus", "rog\b", "asus", "acer", "msi\b", "gigabyte", "surface", "dell", "hp\b", "lenovo", "razer", "zamiana", "wymiana"]   # a PC brand or a Polish trade ad (Zamiana na macbook pro) is not an Apple machine
+  # A PC brand or a Polish trade ad ("Zamiana na macbook pro" = swap for a
+  # MacBook Pro) is not an Apple machine. "surface" is only the Microsoft
+  # product line: used-hardware copy says "surface scratches" all day, and
+  # the double backslashes matter - YAML reads "\b" as a backspace.
+  reject: ["predator", "helios", "nitro", "legion", "thinkpad", "zephyrus",
+           "rog\\b", "asus", "acer", "msi\\b", "gigabyte", "dell", "hp\\b",
+           "lenovo", "razer", "zamiana", "wymiana",
+           "surface\\s*(?:pro|laptop|book|go|studio)"]
   patterns:
     - "mac\\s*mini"
   vram_overrides:
@@ -639,7 +653,14 @@
   fp: fp16
   bw: 546
   floor_usd: 2500
-  reject: ["predator", "helios", "nitro", "legion", "thinkpad", "zephyrus", "rog\b", "asus", "acer", "msi\b", "gigabyte", "surface", "dell", "hp\b", "lenovo", "razer", "zamiana", "wymiana"]   # a PC brand or a Polish trade ad (Zamiana na macbook pro) is not an Apple machine
+  # A PC brand or a Polish trade ad ("Zamiana na macbook pro" = swap for a
+  # MacBook Pro) is not an Apple machine. "surface" is only the Microsoft
+  # product line: used-hardware copy says "surface scratches" all day, and
+  # the double backslashes matter - YAML reads "\b" as a backspace.
+  reject: ["predator", "helios", "nitro", "legion", "thinkpad", "zephyrus",
+           "rog\\b", "asus", "acer", "msi\\b", "gigabyte", "dell", "hp\\b",
+           "lenovo", "razer", "zamiana", "wymiana",
+           "surface\\s*(?:pro|laptop|book|go|studio)"]
   patterns:
     - "macbook\\s*pro"
   vram_overrides:
