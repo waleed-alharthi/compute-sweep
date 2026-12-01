@@ -190,6 +190,9 @@ def export(db):
             "new_48h": len(news),
             "drops_7d": len(drops),
             "unknown": len(unknown),
+            # gate queue depth: a gate that dies silently (Nov 21-30 outage)
+            # shows up here as a number that only grows
+            "unjudged": store.pending_count(),
         },
         "news": [_row(r, now) for r in news[:20]],
         "drops": [dict(_row(r, now), drop_pct=pct) for r, pct in drops[:10]],

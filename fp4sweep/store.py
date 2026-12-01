@@ -388,12 +388,15 @@ class Store:
         return n
 
     def active(self, hours: float = 72.0) -> list[sqlite3.Row]:
-        """Buyable now: matched, seen by a sweep in the last 72h, not
-        rejected by the legitimacy gate, ranked by landed $/GB in Oman."""
+        """Buyable now: matched, seen by a sweep in the last 72h, BLESSED by
+        the legitimacy gate, ranked by landed $/GB in Oman. Unjudged rows are
+        deliberately absent: the board's whole claim is "verified", and an
+        empty board when the gate dies is a visible failure, while showing
+        unjudged rows (as COALESCE(verdict,'')!='no' did) is a silent one."""
         cut = time.time() - hours * 3600
         return self.db.execute(
             "SELECT * FROM listings WHERE matched=1 AND last_seen>? "
-            "AND landed_per_gb IS NOT NULL AND COALESCE(verdict,'') != 'no' "
+            "AND landed_per_gb IS NOT NULL AND verdict='yes' "
             "AND COALESCE(page_ok, 1) != 0 "
             "ORDER BY landed_per_gb ASC", (cut,)).fetchall()
 
@@ -429,6 +432,12 @@ class Store:
         self.db.execute("UPDATE listings SET page_ts=?, page_ok=?, page_note=? "
                         "WHERE key=?", (time.time(), int(ok), note[:200], key))
         self.db.commit()
+
+    def pending_count(self) -> int:
+        """Unjudged matched rows in the live window: the gate's queue."""
+        return self.db.execute(
+            "SELECT COUNT(*) FROM listings WHERE matched=1 AND verdict IS NULL "
+            "AND last_seen>?", (time.time() - 72 * 3600,)).fetchone()[0]
 
     def pending_verdicts(self, limit: int = 60) -> list[sqlite3.Row]:
         return self.db.execute(
@@ -477,9 +486,13 @@ class Store:
         self.db.commit()
 
     def news(self, hours: float = 48.0) -> list[sqlite3.Row]:
+        """Gate-blessed new arrivals only: every other board table is
+        verified-only, and a re-keyed/renamed listing would otherwise
+        republish its old price as "new" unjudged."""
         cut = time.time() - hours * 3600
         return self.db.execute(
             "SELECT * FROM listings WHERE matched=1 AND first_seen>? "
+            "AND verdict='yes' AND COALESCE(page_ok,1)!=0 "
             "ORDER BY first_seen DESC", (cut,)).fetchall()
 
     def drops(self, hours: float = 168.0) -> list[sqlite3.Row]:
@@ -487,7 +500,8 @@ class Store:
         rows = []
         for r in self.db.execute(
                 "SELECT * FROM listings WHERE matched=1 "
-                "AND last_price_change>? AND prev_usd>0", (cut,)):
+                "AND last_price_change>? AND prev_usd>0 "
+                "AND verdict='yes' AND COALESCE(page_ok,1)!=0", (cut,)):
             pct = (r["usd"] - r["prev_usd"]) / r["prev_usd"] * 100
             if pct <= -5:
                 rows.append((r, round(pct, 1)))
