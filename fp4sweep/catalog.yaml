@@ -282,10 +282,16 @@
   fp: fp16
   bw: 760
   floor_usd: 400
-  reject: ["laptop", "notebook", "mobile"]
+  reject: ["laptop", "notebook", "mobile",
+           # reject storage by SHAPE: bare "ssd"/"desktop" words threw away
+           # gate-verified turbo cards sold "for Desktop AI Deep Learning"
+           "\\b\\d+\\s*(tb|gb)\\s*ssd", "\\bdesktop\\s*(pc|i7|i9)\\b",
+           "gaming\\s*pc\\b"]
   patterns:
-    - "3080.{0,20}20\\s*g"
-    - "20\\s*g.{0,20}3080"
+    # the \b matters: the 3080's own 320-bit bus puts "320GB SSD"-type
+    # strings in these titles, and an unbounded "20" grabbed them
+    - "3080[^,+/|]{0,20}?\\b20\\s*g"
+    - "\\b20\\s*g[^,+/|]{0,20}?3080"
 - id: rtx3090
   name: RTX 3090 / 3090 Ti
   vram: 24
@@ -369,7 +375,7 @@
   note: 600 W dual-slot FHFL, native MXFP4, retail since Nov 2026; first
     eBay listings $25-30k, watch for the price to fall
   patterns:
-    - "mi\\s*350\\s*p\\b"
+    - "mi\\s*350\\s*p(?:cie)?\\b"   # "MI350P" and "MI350 PCIE" spellings
 - id: mi325x
   name: Instinct MI325X
   vram: 256
@@ -524,7 +530,7 @@
   vram: 16
   min_vram: 16
   fp: fp16
-  bw: 456
+  bw: 224   # Intel ARK: 128-bit GDDR6; 456 is the B60's number
   floor_usd: 400
   note: cheapest new Xe2 card; 16GB = 7-8B Q4 territory
   patterns:
