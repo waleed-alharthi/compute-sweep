@@ -113,9 +113,12 @@ def _parse(text: str) -> list[dict]:
     return out
 
 
-def _judge(rows, models: list) -> list[dict] | None:
-    """One batch through the primary, then the fallback. An empty reply is
-    a failure too: a reasoning model that spends its whole token budget
+def _judge(rows, models: list) -> tuple[list[dict], str] | None:
+    """One batch through the primary, then the fallback; returns the verdicts
+    AND which model answered (verdicts record the judge, and a silent
+    fallback shift is exactly what you want visible in that column).
+    An empty reply is a failure too: a reasoning model that spends its
+    whole token budget
     deliberating returns content "" (finish_reason=length), and treating
     that as "no verdicts" re-sent the same batch until max_batches ran out."""
     lines = [f'{i}. [{r["source"]}] "{r["title"]}" - {r["price"]:g} {r["currency"]}'
@@ -135,7 +138,7 @@ def _judge(rows, models: list) -> list[dict] | None:
                 # wall clock on every batch, lead with what answered
                 models.remove(model)
                 models.insert(0, model)
-            return out
+            return out, model
         print(f"  [verify] {model} returned no verdicts ({len(rows)} rows)", flush=True)
     return None
 
@@ -152,8 +155,8 @@ def run(store, batch: int = 20, max_batches: int = 6) -> tuple[int, int]:
     models = [MODEL, FALLBACK]
     while queue:
         rows = queue.pop(0)
-        out = _judge(rows, models)
-        if out is None:
+        judged = _judge(rows, models)
+        if judged is None:
             failed_in_a_row += 1
             if failed_in_a_row >= 3:
                 print("  [verify] upstreams not answering: rest stays pending", flush=True)
@@ -162,6 +165,7 @@ def run(store, batch: int = 20, max_batches: int = 6) -> tuple[int, int]:
                 queue[0:0] = [rows[i:i + 5] for i in range(0, len(rows), 5)]
             continue
         failed_in_a_row = 0
+        out, judge = judged
         # models drift between "i" and "id" as the index key; accept both,
         # else the whole batch stays pending and this batch is retried forever
         by_i = {}
@@ -191,7 +195,7 @@ def run(store, batch: int = 20, max_batches: int = 6) -> tuple[int, int]:
             needs = str(o.get("needs") or "").lower()
             needs = needs if needs in ("sxm", "server") else ""
             store.set_verdict(r["key"], good, units, vt,
-                              str(o.get("why") or "")[:200], MODEL, needs,
+                              str(o.get("why") or "")[:200], judge, needs,
                               str(o.get("make") or "")[:30],
                               str(o.get("model") or "")[:60])
             ok += good
