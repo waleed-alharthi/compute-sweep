@@ -478,9 +478,9 @@
   floor_usd: 1500
   reject: ["32\\s*g(?:b)?\\s*(?:ram|lpddr)", "64\\s*g(?:b)?\\s*(?:ram|lpddr)"]
   patterns:
-    - "ai\\s*max\\+?\\s*395"
+    - "a[il1]\\s*max\\+?\\s*395"   # sellers typo "AI" as "Al"/"A1" constantly
     - "strix\\s*halo"
-    - "gtr9|evo-?x2|framework\\s*desktop"
+    - "gtr9|evo-?x[23]|framework\\s*desktop"
   vram_overrides:
     - ["\\b64\\s*g", 64]
 
