@@ -234,6 +234,18 @@ class FloorTest(unittest.TestCase):
         self.assertEqual(db.execute("SELECT verdict FROM listings").fetchone()[0],
                          "no")
 
+    def test_bare_brand_words_reject_the_wrong_gaudi(self):
+        # "gaudi\b(?!\s*3)" also matches the Italian BURNER brand and an
+        # Artemide chair sold as design lighting
+        self.assertIsNone(match_catalog(
+            "Wholesale Industrial Gaudi Diesel Oil Burner Heater Two-Stage",
+            CATALOG)[0])
+        self.assertIsNone(match_catalog("ArtemideのGaudi chair2脚セット",
+                                       CATALOG)[0])
+        self.assertEqual(match_catalog(
+            "Intel Gaudi 2 96GB HBM2 HL-225H AI OCP Accelerator Module",
+            CATALOG)[0]["id"], "gaudi2")
+
     def test_apple_families_reject_other_brands(self):
         # an OLX trade ad: a Predator laptop "Zamiana na macbook pro" = swap
         # for a MacBook Pro, not a MacBook

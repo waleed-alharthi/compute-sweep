@@ -497,6 +497,9 @@
   fp: fp8
   bw: 2450
   floor_usd: 900
+  reject: ["burner|boiler|diesel|nozzle|ignition|artemide|chair|furniture"]
+          # bare "Gaudi" is also an Italian burner and lighting brand: without
+          # this, diesel burners and an Artemide chair file as AI accelerators
   patterns:
     - "gaudi\\s*2"
     - "hl-?225"
