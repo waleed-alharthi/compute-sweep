@@ -531,7 +531,11 @@ class Store:
         rows = self.db.execute(
             "SELECT key, product, usd, prev_usd, first_seen, last_seen "
             "FROM listings WHERE matched=1 AND product IS NOT NULL "
-            "AND last_seen>? AND usd IS NOT NULL", (starts[0] - day,)).fetchall()
+            "AND last_seen>? AND usd IS NOT NULL "
+            # the sparkline draws under VERIFIED headers; a rejected
+            # baseboard or server once pinned MI300X's series 40% low
+            "AND verdict='yes' AND COALESCE(page_ok,1)!=0",
+            (starts[0] - day,)).fetchall()
         if not rows:
             return {}
         events: dict[str, list[tuple]] = {}
