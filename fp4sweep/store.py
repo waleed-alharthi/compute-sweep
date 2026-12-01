@@ -53,7 +53,9 @@ _NEW_COLS = (("ship", "TEXT"), ("landed_usd", "REAL"), ("landed_per_gb", "REAL")
              ("make", "TEXT"), ("model", "TEXT"), ("vram_unit", "INTEGER"),
              # item-page check (pagecheck.py): the search card is not the offer
              ("page_ts", "REAL"), ("page_ok", "INTEGER"), ("page_note", "TEXT"),
-             ("page_usd", "REAL"), ("page_src_price", "REAL"))
+             ("page_usd", "REAL"), ("page_src_price", "REAL"),
+             # 1 when the title is a whole PC/server filed under its GPU
+             ("whole", "INTEGER"))
 
 _CATALOG_PATH = Path(__file__).parent / "catalog.yaml"
 
@@ -189,6 +191,45 @@ LAPTOP_RE = re.compile(
 LAPTOP_OK = {"macbook", "strixhalo", "gorgonhalo", "dgxspark", "rtxspark",
              "jetsonthor", "orin64"}
 
+# A complete machine filed under the graphics card inside it. A "$2,300 XIDAX
+# Gaming R9 9950X3D + RTX 5090 + 4TB SSD" is real hardware at a real price, but
+# it is not what a 32GB card costs, and 12% of verified rows in card families
+# were of this kind (2026-12-01). Loose words cannot work: card titles
+# keyword-stuff "AI Workstation", "GPU Server Desktop" and "Desktop" freely (~18
+# ordinary RTX 3090 cards do). What does hold up is a named CPU, an OEM machine
+# line, or an explicit machine form factor.
+MACHINE_RE = re.compile(
+    # a named CPU: a card listing has no business naming one
+    r"core\s*i[3579][\s-]|core\s*ultra\s*[3579]|ultra\s*[579]\s*\d{3}"
+    r"|\bi[3579][\s-]\d{4}|\br[3579][\s-]\d{4}|ryzen\s*[3579][\s-]?\d{3,4}"
+    r"|threadripper|\bxeon\b|\bepyc\b"
+    # an OEM machine line or a system integrator
+    r"|poweredge|thinkstation|galleria|precision\s*\d{3,4}|\bz\d\s?g\d"
+    r"|legion\s*t\d|alienware|eluktronics|erazer|magicstr|mastercase"
+    r"|supermicro\s*\d|sys-\d|inspur|uniserver"
+    # an explicit machine word
+    r"|desktop\s*pc|gaming\s*(?:pc|desk|owy)|sff\s*pc|tower\s*pc"
+    r"|workstation\s*pc|komputer|zestaw|\u3058\u305dpc|\u30c7\u30b9\u30af\u30c8\u30c3\u30d7"
+    r"|\u30b2\u30fc\u30df\u30f3\u30b0\s*(?:pc|\u30c7\u30b9\u30af)", re.I)
+# ... unless it says what it is. AliExpress and Yahoo sellers stuff "Gaming Pc"
+# and "Desktop PC" into ordinary card listings ("Hot Sale RTX 2080Ti 22g Gaming
+# Pc GeForce Rtx2080 Graphics Card"), and that veto is what keeps real cards on
+# their family's price line.
+CARD_NOUN_RE = re.compile(
+    r"graphic\s*s?\s*card|graphics?\s*card|video\s*card|vga\s*card"
+    r"|gpu\s*card|accelerator\s*card|\u30b0\u30e9\u30d5\u30a3\u30c3\u30af.*?\u30ab\u30fc\u30c9"
+    r"|\u30b0\u30e9\u30d5\u30a3\u30c3\u30af\u30dc\u30fc\u30c9|\u30ab\u30fc\u30c9\u5358\u4f53", re.I)
+MACHINE_OK = {"dgxspark", "strixhalo", "gorgonhalo", "macbook", "macmini",
+              "macstudio", "jetsonthor", "orin64", "rtxspark"}
+
+
+def is_machine(entry, title: str | None) -> bool:
+    """True when this row is a PC/server rather than the card it names."""
+    if not entry or entry["id"] in MACHINE_OK:
+        return False
+    t = title or ""
+    return bool(MACHINE_RE.search(t)) and not CARD_NOUN_RE.search(t)
+
 
 def match_catalog(title: str, catalog) -> tuple[dict, int] | tuple[None, None]:
     """First catalog entry whose patterns hit the title wins. VRAM can be
@@ -290,12 +331,13 @@ class Store:
             # below the floor it is a fake listing or a parts/scrap price
             matched = 0
             per_gb = None
+        whole = 1 if matched and is_machine(entry, c.title) else 0
         self.db.execute("""
           INSERT INTO listings(key,source,ext_id,url,title,price,currency,usd,prev_usd,
             region,country,condition,stock,evidence,catalog_id,product,vram,fp4,
             usd_per_gb,matched,first_seen,last_seen,last_price_change,hits,raw,
-            ship,landed_usd,landed_per_gb,units)
-          VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+            ship,landed_usd,landed_per_gb,units,whole)
+          VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
           ON CONFLICT(key) DO UPDATE SET
             title=excluded.title, url=excluded.url, price=excluded.price, currency=excluded.currency,
             usd=excluded.usd, prev_usd=excluded.prev_usd, condition=excluded.condition,
@@ -306,7 +348,7 @@ class Store:
             last_seen=excluded.last_seen, last_price_change=excluded.last_price_change,
             hits=hits+1, raw=excluded.raw, ship=excluded.ship,
             landed_usd=excluded.landed_usd, landed_per_gb=excluded.landed_per_gb,
-            units=excluded.units,
+            units=excluded.units, whole=excluded.whole,
             verdict=CASE WHEN listings.title=excluded.title
                          AND listings.catalog_id IS excluded.catalog_id
                          THEN listings.verdict END,
@@ -324,7 +366,7 @@ class Store:
               now, now, change, (old["hits"] + 1) if old else 1,
               json.dumps(c.meta, ensure_ascii=False),
               ship, land, round(land / vram, 2) if land and matched else None,
-              units))
+              units, whole))
         self.db.commit()
 
     def to_usd(self, amount: float, cur: str) -> float | None:
@@ -347,7 +389,8 @@ class Store:
         n = {"moved": 0, "new": 0, "dropped": 0, "shrunk": 0}
         for i, r in enumerate(self.db.execute(
                 "SELECT key, title, usd, landed_usd, catalog_id, matched, vram, "
-                "units, verdict FROM listings WHERE last_seen>?", (cut,)).fetchall()):
+                "units, verdict, whole FROM listings WHERE last_seen>?",
+                (cut,)).fetchall()):
             if i % 200 == 199:
                 self.db.commit()  # short write locks: a crawl may be upserting
             title = r["title"] or ""
@@ -366,6 +409,10 @@ class Store:
                 ok = floor is None or r["usd"] / units >= floor
             if ok and r["usd"] and r["usd"] / vram > 5000:
                 ok = False  # mis-parsed currency, as in upsert
+            whole = 1 if ok and is_machine(entry, title) else 0
+            if (r["whole"] or 0) != whole:
+                self.db.execute("UPDATE listings SET whole=? WHERE key=?",
+                                (whole, r["key"]))
             new_id = entry["id"] if entry else None
             if not ok:
                 if r["matched"]:
@@ -561,8 +608,10 @@ class Store:
             "WHERE matched=1 AND product IS NOT NULL "
             "AND last_seen>? AND usd IS NOT NULL "
             # the sparkline draws under VERIFIED headers; a rejected
-            # baseboard or server once pinned MI300X's series 40% low
-            "AND verdict='yes' AND COALESCE(page_ok,1)!=0",
+            # baseboard or server once pinned MI300X's series 40% low, and a
+            # whole gaming PC is not a card family's street price either
+            "AND verdict='yes' AND COALESCE(page_ok,1)!=0 "
+            "AND COALESCE(whole,0)=0",
             (starts[0] - day,)).fetchall()
         if not rows:
             return {}

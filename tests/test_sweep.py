@@ -8,7 +8,8 @@ from unittest import mock
 
 from fp4sweep import adapters
 from fp4sweep.model import Candidate
-from fp4sweep.store import Store, connect, gpu_count, load_catalog, match_catalog
+from fp4sweep.store import (Store, connect, gpu_count, is_machine, load_catalog,
+                            match_catalog)
 
 CATALOG = load_catalog()
 
@@ -454,10 +455,82 @@ class PageJudgeTest(unittest.TestCase):
 class StreetRowTest(unittest.TestCase):
     def test_family_row_is_the_cheapest_single_unit(self):
         from fp4sweep.run import _street_rows
-        rows = [{"product": "W6800", "units": 25, "key": "lot"},
-                {"product": "W6800", "units": 1, "key": "one"},
-                {"product": "MI50", "units": 10, "key": "mi50lot"}]
+        rows = [{"product": "W6800", "units": 25, "key": "lot", "whole": 0},
+                {"product": "W6800", "units": 1, "key": "one", "whole": 0},
+                {"product": "MI50", "units": 10, "key": "mi50lot", "whole": 0}]
         self.assertEqual([r["key"] for r in _street_rows(rows)], ["one", "mi50lot"])
+
+    def test_a_complete_pc_never_prices_a_card_family(self):
+        # "XIDAX Gaming R9 9950X3D + RTX 5090 + 4TB SSD" is a real machine at a
+        # real price; it is not what a 32GB card costs (2026-12-01: families
+        # price cards, complete machines live in SERVERS)
+        from fp4sweep.run import _cards, _servers, _street_rows
+        pc = {"product": "RTX 5090", "units": 1, "key": "pc", "whole": 1,
+              "title": "XIDAX Gaming AMD RYZEN 9 9950X3D NVIDIA RTX 5090",
+              "model": "", "verdict": "yes", "source": "ebay",
+              "landed_usd": 2300.0}
+        card = {"product": "RTX 5090", "units": 1, "key": "card", "whole": 0,
+                "title": "ASUS TUF Gaming GeForce RTX 5090 32GB OC Edition",
+                "model": "", "verdict": "yes", "source": "ebay",
+                "landed_usd": 2430.0}
+        rows = [pc, card]
+        self.assertEqual([r["key"] for r in _cards(rows)], ["card"])
+        self.assertEqual([r["key"] for r in _street_rows(rows)], ["card"])
+        self.assertEqual([r["key"] for r in _servers(rows)], ["pc"])
+
+
+class MachineTest(unittest.TestCase):
+    def test_a_pc_in_a_card_family_is_flagged_and_prices_nothing(self):
+        db = connect(":memory:")
+        store = Store(db)
+        for eid, title, usd in [
+            ("1", "ABS Gaming PC Core i7 14700K RTX 4090 24GB 2TB SSD", 2300.0),
+            ("2", "ASUS TUF GeForce RTX 4090 24GB Used Working", 2500.0),
+        ]:
+            store.upsert(Candidate(source="t", ext_id=eid, url="u", title=title,
+                                   price=usd, currency="USD"), CATALOG)
+            store.set_verdict(f"t:{eid}", True, 1, 24, "RTX 4090 card", "test")
+        rows = {r["key"]: r for r in store.active()}
+        self.assertEqual(rows["t:1"]["whole"], 1)
+        self.assertEqual(rows["t:2"]["whole"], 0)
+        from fp4sweep.run import _street_rows
+        self.assertEqual([r["key"] for r in _street_rows(store.active())], ["t:2"])
+
+    def test_machines_are_named_as_machines(self):
+        # every title here is a live row the board was pricing as a card
+        for title in [
+            "XIDAX Gaming AMD RYZEN 9 9950X3D NVIDIA RTX 5090 32GB DDR5 RAM+4TB SSD",
+            "Intel Ultra 9 285K HP OMEN 45L AI Desktop RTX 5090 192GB DDR5 Gaming PC",
+            "Sapphire AMD RADYON RX 7900 XTX Ultra Platinum Gaming Desktop Computer",
+            "SFF PC 14.3L with Handle | Ryzen 5 7600x, Arc Pro B50, 32GB DDR5",
+            "NZXT Gaming Desktop Tower Ryzen 7 3700x RTX 3090 24GB 1TB SSD Win10",
+            "Dell Alienware X16 R1 240Hz QHD+ i9-13900HK 32GB 1TB RTX 4090",
+            "Dell PowerEdge R740xd GPU Server 4x RTX A6000 48GB Graphics",
+            "Supermicros SYS-820GH-TNR2 8U Server 8x Intel Gaudi 2 Accelerator",
+        ]:
+            with self.subTest(title=title):
+                entry = match_catalog(title, CATALOG)[0]
+                self.assertIsNotNone(entry, "title matches no family")
+                self.assertTrue(is_machine(entry, title))
+
+    def test_cards_are_not_machines(self):
+        # sellers stuff "Gaming Pc" and "Desktop" into ordinary card listings;
+        # saying what the item is (a graphics card) settles it
+        for title in [
+            "Hot Sale Rtx 2080Ti 22g Gaming Pc GeForce Rtx2080 Graphics Card",
+            "MSI RX 7900 XTX GAMING TRIO CLASSIC 24G Graphics Card High Performance",
+            "New RTX 3080 20GB GDDR6X 320bit Graphics Card with 3 Fans Desktop",
+            "MSI GeForce RTX 3090 SUPRIM X 24G \u30b2\u30fc\u30df\u30f3\u30b0"
+            "\u30b0\u30e9\u30d5\u30a3\u30c3\u30af\u30ab\u30fc\u30c9",
+            "NVIDIA RTX 6000 Ada 48GB GPU GDDR6 PCIe 4.0 x16 Graphics Card",
+            "NVIDIA DGX Spark 128GB Desktop AI Supercomputer GB10",
+            "Apple Mac Studio M2 Max 32GB 1TB SSD",
+            "AMD Ryzen AI Max+ 395 128GB Mini PC Radeon 8060S",
+        ]:
+            with self.subTest(title=title):
+                entry = match_catalog(title, CATALOG)[0]
+                self.assertIsNotNone(entry, "title matches no family")
+                self.assertFalse(is_machine(entry, title))
 
 
 class PageRunTest(unittest.TestCase):

@@ -73,21 +73,33 @@ def _diverse(rows, n: int, per_key: int = 2) -> list:
     return out
 
 
+def _cards(active) -> list:
+    """Rows that price the part itself. A complete gaming PC filed under the GPU
+    inside it is not what that card costs, so it never leads BEST, a family's
+    minimum or the trend series (Waleed's call, 2026-12-01). The machines are
+    not hidden: _servers takes them."""
+    return [r for r in active if not r["whole"]]
+
+
 def _servers(active) -> list:
-    """Complete multi-GPU machines and lots: whole servers a buyer plugs in
-    once, ranked by the same landed $/GB as everything else."""
-    return _diverse([r for r in active if (r["units"] or 1) >= 2
+    """Complete machines and lots: whole servers a buyer plugs in once, ranked
+    by the same landed $/GB as everything else. Rows the matcher read as a
+    machine (whole) belong here rather than in a card family's price."""
+    return _diverse([r for r in active if r["whole"]
+                     or (r["units"] or 1) >= 2
                      and "server" in (r["title"] or "").lower()
                      + (r["model"] or "").lower()
                      or (r["units"] or 1) >= 4], 12)
 
 
 def _street_rows(active) -> list:
-    """Each family's representative row: its cheapest SINGLE unit, falling
-    back to a lot only when no single unit is live. A 25-card lot's $25,845
-    is not what one W6800 costs."""
+    """Each family's representative row: its cheapest SINGLE card, falling back
+    to a lot only when no single unit is live. A 25-card lot's $25,845 is not
+    what one W6800 costs, and a $2,300 gaming PC is not what an RTX 5090 costs.
+    A card family whose live verified rows are all complete machines gets no
+    street row: "no verified card price" is the honest answer."""
     single, any_ = {}, {}
-    for r in active:  # active is cheapest-first
+    for r in _cards(active):  # active is cheapest-first
         any_.setdefault(r["product"], r)
         if (r["units"] or 1) == 1:
             single.setdefault(r["product"], r)
@@ -96,9 +108,10 @@ def _street_rows(active) -> list:
 
 def board(active) -> list:
     """Every row the walls would show: BEST, SERVERS and each family's
-    cheapest (the STREET row). The item-page check walks exactly this."""
+    cheapest (the STREET row). The item-page check walks exactly this.
+    COMPLETE MACHINES count for SERVERS only: they must not win BEST."""
     rows, seen = [], set()
-    for r in _diverse(active, 40) + _servers(active) + _street_rows(active):
+    for r in _diverse(_cards(active), 40) + _servers(active) + _street_rows(active):
         if r["key"] not in seen:
             seen.add(r["key"])
             rows.append(r)
@@ -197,7 +210,7 @@ def export(db):
         },
         "news": [_row(r, now) for r in news[:20]],
         "drops": [dict(_row(r, now), drop_pct=pct) for r, pct in drops[:10]],
-        "best": [_row(r, now) for r in _diverse(active, 40)],
+        "best": [_row(r, now) for r in _diverse(_cards(active), 40)],
         "servers": [_row(r, now) for r in _servers(active)],
         "street": street,
         "unknown": [{"title": r["title"][:80], "src": r["source"],
