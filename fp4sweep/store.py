@@ -77,6 +77,20 @@ def load_catalog(path=_CATALOG_PATH):
     return yaml.safe_load(Path(path).read_text())
 
 
+def eff_floor(entry, title):
+    """The family's scam floor for THIS title: floor_usd, corrected by the
+    floor_overrides a family declares for a cheaper variant that shares its
+    patterns (Quadro RTX 6000 24GB / Titan RTX trade under the 48GB's floor).
+    Every floor decision must come through here - the gate once vetoed 150
+    real 24GB Turing cards because it read floor_usd raw (2026-12-01)."""
+    if not entry or not entry.get("floor_usd"):
+        return None
+    for fpat, fval in entry.get("floor_overrides") or ():
+        if re.search(fpat, (title or "").lower()):
+            return fval
+    return entry["floor_usd"]
+
+
 _WORD_COUNTS = {"dual": 2, "twin": 2, "triple": 3, "quad": 4}
 
 # buyer's ads masquerading as listings: the number on them is an ask, not
@@ -265,13 +279,7 @@ class Store:
             # nothing real is $5k/GB; that's a mis-parsed currency
             matched = 0
             per_gb = None
-        floor = entry.get("floor_usd") if entry else None
-        if entry and matched:
-            tl = (c.title or "").lower()
-            for fpat, fval in entry.get("floor_overrides") or ():
-                if re.search(fpat, tl):
-                    floor = fval
-                    break
+        floor = eff_floor(entry, c.title)
         if matched and usd and floor and usd / (units or 1) < floor:
             # below the floor it is a fake listing or a parts/scrap price
             matched = 0
@@ -347,13 +355,9 @@ class Store:
             # the gate's unit count beats the regex for a family it judged
             units = (r["units"] or 1) if same and r["verdict"] == "yes" \
                 else gpu_count(title)
-            if ok and r["usd"] and entry.get("floor_usd"):
-                floor = entry["floor_usd"]
-                for fpat, fval in entry.get("floor_overrides") or ():
-                    if re.search(fpat, title.lower()):
-                        floor = fval
-                        break
-                ok = r["usd"] / units >= floor
+            if ok and r["usd"]:
+                floor = eff_floor(entry, title)
+                ok = floor is None or r["usd"] / units >= floor
             if ok and r["usd"] and r["usd"] / vram > 5000:
                 ok = False  # mis-parsed currency, as in upsert
             new_id = entry["id"] if entry else None
@@ -453,7 +457,7 @@ class Store:
             "INSERT OR REPLACE INTO verdicts VALUES(?,?,?,?,?,?,?,?)",
             (key, None, int(ok), units, vram_total, reason, model, time.time()))
         fam = self.db.execute(
-            "SELECT catalog_id, usd, units FROM listings WHERE key=?",
+            "SELECT catalog_id, usd, units, title FROM listings WHERE key=?",
             (key,)).fetchone()
         entry = floor = None
         if fam and fam[0]:
@@ -465,10 +469,14 @@ class Store:
             floor = (entry or {}).get("min_vram", MIN_VRAM)
         if ok and vram_total and vram_total < floor:
             ok = False  # the gate read the title: it is a sub-floor variant
-        if ok and entry and entry.get("floor_usd") and fam["usd"]:
+        if ok and entry and fam["usd"]:
             # a title the gate blessed at a price no real one sells for is
-            # the classic fake-card listing ($311 "V100 32GB"); floor wins
-            if fam["usd"] / max(units or fam["units"] or 1, 1) < entry["floor_usd"]:
+            # the classic fake-card listing ($311 "V100 32GB"); floor wins.
+            # Variant floors count: a 24GB Turing card filed under the 48GB
+            # Quadro 8000/6000 family carries its own lower floor (eff_floor),
+            # and reading floor_usd raw here vetoed 150 real cards.
+            fl = eff_floor(entry, fam["title"])
+            if fl and fam["usd"] / max(units or fam["units"] or 1, 1) < fl:
                 ok = False
         if ok and vram_total:
             # the gate read the title properly: trust its VRAM over the regex

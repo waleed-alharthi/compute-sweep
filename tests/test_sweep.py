@@ -205,6 +205,45 @@ class _FakeStore:
         self.judged[key] = ok
 
 
+class FloorTest(unittest.TestCase):
+    """A family's floor is the floor for THIS title: floor_usd corrected by
+    floor_overrides. Quadro RTX 6000 24GB / Titan RTX share the Quadro RTX
+    8000 patterns but trade far under its 48GB floor, and the gate reading
+    floor_usd raw vetoed 150 real cards (2026-12-01)."""
+
+    def _store(self, title, usd):
+        db = connect(":memory:")
+        store = Store(db)
+        store.upsert(Candidate(source="t", ext_id="1", url="u", title=title,
+                               price=usd, currency="USD"), CATALOG)
+        return db, store
+
+    def test_variant_floor_passes_the_24gb_card(self):
+        db, store = self._store("NVIDIA TITAN RTX 24GB GDDR5 PCI-E Graphics Card",
+                                1294.0)
+        self.assertEqual(db.execute("SELECT matched FROM listings").fetchone()[0], 1)
+        store.set_verdict("t:1", True, 1, 24, "Turing 24GB card", "test")
+        self.assertEqual(db.execute("SELECT verdict FROM listings").fetchone()[0],
+                         "yes")
+
+    def test_family_floor_still_blocks_the_48gb_bait(self):
+        db, store = self._store("NVIDIA Quadro RTX 8000 48GB GDDR6 Graphics Card",
+                                3200.0)
+        db.execute("UPDATE listings SET usd=900.0")   # price fell under the floor
+        store.set_verdict("t:1", True, 1, 48, "Quadro RTX 8000", "test")
+        self.assertEqual(db.execute("SELECT verdict FROM listings").fetchone()[0],
+                         "no")
+
+    def test_apple_families_reject_other_brands(self):
+        # an OLX trade ad: a Predator laptop "Zamiana na macbook pro" = swap
+        # for a MacBook Pro, not a MacBook
+        self.assertIsNone(match_catalog(
+            "Predator Helios 16 AI OLED Laptop gamingowy RTX 5090 64Gb Ram "
+            "Zamiana na macbook pro możliwa", CATALOG)[0])
+        self.assertEqual(match_catalog(
+            "Apple Mac mini M4 Pro 24GB 512GB SSD", CATALOG)[0]["id"], "macmini")
+
+
 class TrendsTest(unittest.TestCase):
     """The sparkline is a per-CARD price: a lot is priced as a lot."""
 
