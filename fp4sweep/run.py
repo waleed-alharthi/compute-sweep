@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sqlite3
 import sys
 import time
 
@@ -232,7 +233,19 @@ def main(argv=None):
                                        "pagecheck"])
     ap.add_argument("--only")
     args = ap.parse_args(argv)
-    db = connect()
+    # a manual writer across the :59 timer mark once killed the hour's whole
+    # crawl on SQLITE_LOCKED (schema DDL does not honour the busy timeout);
+    # an hour of board staleness is not worth a minute of retrying
+    for attempt in range(10):
+        try:
+            db = connect()
+            break
+        except sqlite3.OperationalError as exc:
+            if "locked" not in str(exc) or attempt == 9:
+                raise
+            print(f"[db] locked by another writer, retry {attempt + 1}/10",
+                  flush=True)
+            time.sleep(30)
     if args.cmd == "crawl":
         try:
             crawl(db, args.only)
