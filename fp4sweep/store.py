@@ -529,8 +529,9 @@ class Store:
         ends = [now - (days - 1 - i) * day for i in range(days)]
         starts = [e - day for e in ends]
         rows = self.db.execute(
-            "SELECT key, product, usd, prev_usd, first_seen, last_seen "
-            "FROM listings WHERE matched=1 AND product IS NOT NULL "
+            "SELECT key, product, usd, prev_usd, first_seen, last_seen, "
+            "COALESCE(units,1) AS per_unit FROM listings "
+            "WHERE matched=1 AND product IS NOT NULL "
             "AND last_seen>? AND usd IS NOT NULL "
             # the sparkline draws under VERIFIED headers; a rejected
             # baseboard or server once pinned MI300X's series 40% low
@@ -548,21 +549,24 @@ class Store:
         out: dict[str, list] = {}
         for r in rows:
             chain = events.get(r["key"]) or []
+            # a lot is priced as a lot: an "8x Gaudi 2" server once drew the
+            # family's series at $100,000, which is not what one card costs
+            lot = max(r["per_unit"] or 1, 1)
             for i, d_end in enumerate(ends):
                 if r["first_seen"] > d_end or r["last_seen"] < starts[i] - day:
                     continue
-                price = r["usd"]
+                price = r["usd"] / lot
                 seen_event = False
                 for ts, usd, prev in chain:
                     if ts <= d_end:
-                        price = usd
+                        price = usd / lot
                         seen_event = True
                     else:
                         break
                 if not seen_event and chain and chain[0][2]:
                     # before its first recorded change the listing sat at
                     # that change's prev price, not at today's price
-                    price = chain[0][2]
+                    price = chain[0][2] / lot
                 if price is None:
                     continue
                 series = out.setdefault(r["product"], [None] * days)

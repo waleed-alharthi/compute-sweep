@@ -205,6 +205,32 @@ class _FakeStore:
         self.judged[key] = ok
 
 
+class TrendsTest(unittest.TestCase):
+    """The sparkline is a per-CARD price: a lot is priced as a lot."""
+
+    def _row(self, ext, title, usd, units):
+        db = connect(":memory:")
+        store = Store(db)
+        store.upsert(Candidate(source="t", ext_id=ext, url="u", title=title,
+                              price=usd, currency="USD"), CATALOG)
+        db.execute("UPDATE listings SET units=?, verdict='yes' WHERE key=?",
+                   (units, f"t:{ext}"))
+        db.commit()
+        return db, store
+
+    def test_lot_is_divided_by_its_unit_count(self):
+        # the live bug: an "8x Gaudi 2" server at $100,000 drew the Gaudi 2
+        # series at $100,000, which is not what one accelerator costs
+        _, store = self._row("1", "Intel Gaudi 2 HL-225H 96GB HL225", 80000.0, 8)
+        series = store.product_trends(days=3)["Intel Gaudi 2"]
+        self.assertEqual(series[-1], 10000.0)
+
+    def test_single_card_is_untouched(self):
+        _, store = self._row("1", "Intel Gaudi 2 HL-225H 96GB HL225", 1749.0, 1)
+        series = store.product_trends(days=3)["Intel Gaudi 2"]
+        self.assertEqual(series[-1], 1749.0)
+
+
 class GateLoopTest(unittest.TestCase):
     def _reply(self, n):
         return json.dumps([{"i": i, "ok": True, "units": 1, "vram_total": 32,
