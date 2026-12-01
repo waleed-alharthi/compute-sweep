@@ -142,7 +142,9 @@ EBAY_TERMS = ("rtx 5090", "rtx pro 6000 blackwell", "rtx pro 5000 blackwell",
               # added 2026-11-05
               "rtx pro 5500 blackwell", "rtx spark", "dgx spark 64gb",
               "ryzen ai max+ pro 495", "mac mini m5 pro 64gb", "mac mini 64gb",
-              "huawei atlas 350")
+              "huawei atlas 350",
+              # added 2026-12-01 (360 sweep: new families + real 20GB mod market)
+              "rtx 3080 20gb", "arc pro b50", "mi350p 144gb")
 
 
 def _ebay_api(sleep: float = 1.0):
@@ -164,7 +166,10 @@ def _ebay_api(sleep: float = 1.0):
                 legacy = raw_id.split("|")[1] if "|" in raw_id else raw_id
                 link = (it.get("link") or {}).get("href") or \
                     "https://www.ebay.com/itm/" + legacy
-                yield Candidate(source="ebay", ext_id=raw_id,
+                # ext_id is the NUMERIC id so the HTML ladder (auctions) and
+                # this route upsert the same key: Browse API format is
+                # "v1|<id>|0" and would otherwise duplicate every item
+                yield Candidate(source="ebay", ext_id=legacy,
                                 url=link,
                                 title=html.unescape(it.get("title") or ""),
                                 price=float(price), currency=cur,
@@ -187,10 +192,13 @@ def ebay(sleep: float = 6.0):
     if ebay_api.available():
         try:
             yield from _ebay_api()
-            return
         except Exception as e:
             print(f"  [ebay] Browse API failed ({str(e)[:100]}), ladder takes over",
                   flush=True)
+    # The Browse API only answers fixed-price + best-offer: auctions exist
+    # nowhere in it. The HTML search pages do carry them, so the ladder runs
+    # on EVERY crawl now, not only as the API's fallback (auctions have been
+    # missing from the board since the API route shipped 2026-11).
     # search listing pages answer through the ladder; item pages do not
     for term in EBAY_TERMS:
         url = ("https://www.ebay.com/sch/i.html?" + urlencode(
@@ -223,7 +231,8 @@ def ebay(sleep: float = 6.0):
 # ---------------------------------------------------------------- AliExpress
 
 AE_TERMS = ("rtx 5090", "rtx pro 6000", "dgx spark", "tenstorrent",
-            "jetson agx thor", "ascent gx10", "rtx 5090 gpu")
+            "jetson agx thor", "ascent gx10", "rtx 5090 gpu",
+            "rtx 3080 20gb", "arc pro b50")
 
 
 def aliexpress(sleep: float = 1.0):
@@ -668,6 +677,7 @@ FAMILY_TERMS = (
     "radeon ai pro r9700", "arc pro b70", "radeon pro w7800",
     "rtx 5090 96gb", "rtx 4080 super 32gb", "l20 48gb",
     "rtx pro 5500", "ryzen ai max+ 495", "atlas 350",
+    "rtx 3080 20gb", "arc pro b50", "mi350p 144gb",
 )
 
 
