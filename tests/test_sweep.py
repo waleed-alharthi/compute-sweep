@@ -461,5 +461,46 @@ class EbayKeyTest(unittest.TestCase):
         self.assertEqual(cands[0].price, 500.0)
 
 
+class FamilyPatternTest(unittest.TestCase):
+    """Named-family regexes are the one place a typo silently moves money;
+    every entry pins both a steal and a miss that actually happened."""
+
+    def setUp(self):
+        self.cat = load_catalog()
+
+    def filed(self, title):
+        fam, _ = match_catalog(title, self.cat)
+        return fam["id"] if fam else None
+
+    def test_rtx3080_20_grabs_mods_not_storage(self):
+        # the mis-grab: "\b" missing let "3080 ... 320GB SSD" file as 20GB
+        for t in ("MSI GeForce RTX 3080 10GB 320GB SSD Bundle Gaming PC",
+                  "Dell T710 Server 320 GB SSD 64GB RAM RTX 3080 10GB",
+                  "Zotac RTX 3080 10GB 1TB SSD",
+                  "RTX 3080 10GB + 500GB SSD",
+                  "Gigabyte RTX 3080 10/12/20GB Gaming OC"):  # multi-SKU bait
+            self.assertIsNone(self.filed(t), t)
+        # real cards, including the "Desktop" marketing the first reject
+        # words wrongly dropped
+        for t in ("Nvidia RTX 3080 Turbo 20GB GDDR6X Dual Width Server GPU",
+                  "RTX 3080 20GB Ampere for Qwen3-27B LLM Inference Desktop GPU",
+                  "RTX 3080 Turbo 20gb Graphic Cards for Desktop Ai Deep Learning",
+                  "RTX 3080 20GB GDDR6X 320bit for Workstaon Desktop"):
+            self.assertEqual(self.filed(t), "rtx3080_20", t)
+
+    def test_mi350_spellings(self):
+        self.assertEqual(self.filed("AMD INSTINCT MI350P GPU 144GB"), "mi350p")
+        self.assertEqual(self.filed("AMD MI350 PCIE 144GB HBM3e Accelerator"),
+                         "mi350p")
+        for t in ("AMD Instinct MI350X 288GB OAM tray",
+                  "Xiaomi Smart 350 Pro blender"):
+            self.assertNotEqual(self.filed(t), "mi350p", t)
+
+    def test_arcb50_not_shadowed_by_b60(self):
+        self.assertEqual(self.filed("GUNNIR Arc Pro B50 Low Profile 16GB"),
+                         "arcb50")
+        self.assertEqual(self.filed("Intel Arc Pro B60 24GB"), "arcb60")
+
+
 if __name__ == "__main__":
     unittest.main()
