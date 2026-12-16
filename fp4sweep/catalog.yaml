@@ -185,6 +185,53 @@
   patterns:
     - "5000\\s*ada"
     - "ada.{0,15}5000"
+- id: rtx4500ada
+  name: RTX 4500 Ada
+  vram: 24
+  fp: fp8
+  bw: 432
+  floor_usd: 1800
+  note: NVIDIA datasheet 432GB/s; gap listed 2026-12-01, supply confirmed 2026-12-17
+  reject:
+    - laptop
+    - notebook
+    - mobile
+    - "\\ba2000\\b|\\ba4000\\b|\\ba5000\\b|\\ba5500\\b|\\ba6000\\b|nvlink|bridge"
+  patterns:
+    - "4500\\s*ada"
+    - "ada.{0,15}4500"
+- id: rtxa4500
+  name: RTX A4500
+  vram: 20
+  min_vram: 20
+  fp: fp16
+  bw: 640
+  floor_usd: 700
+  note: NVIDIA datasheet 640GB/s; gap listed 2026-12-01, supply confirmed 2026-12-17
+  reject:
+    - laptop
+    - notebook
+    - mobile
+    - "\\ba2000\\b|\\ba4000\\b|\\ba5000\\b|\\ba5500\\b|\\ba6000\\b|nvlink|bridge"
+  patterns:
+    - "\\ba4500\\b"
+- id: rtx4000sffada
+  name: RTX 4000 SFF Ada
+  vram: 20
+  min_vram: 20
+  fp: fp8
+  bw: 280
+  floor_usd: 900
+  note: NVIDIA SFF datasheet 280GB/s (the 360 figure is the non-SFF 4000 Ada);
+    gap listed 2026-12-01, supply confirmed 2026-12-17
+  reject:
+    - laptop
+    - notebook
+    - mobile
+    - "\\b4500\\b|\\b5000\\b|\\b6000\\b|\\ba2000\\b|\\ba4000\\b|\\ba5000\\b|nvlink|bridge"
+  patterns:
+    - "4000\\s*sff"
+    - "sff.{0,15}4000"
 - id: l4
   name: NVIDIA L4
   vram: 24
