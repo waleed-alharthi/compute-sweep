@@ -318,6 +318,33 @@ class TrendsTest(unittest.TestCase):
         series = store.product_trends(days=3)["Intel Gaudi 2"]
         self.assertEqual(series[-1], 1749.0)
 
+    def test_a_whole_server_leaves_the_line_empty(self):
+        # the live bug (2026-12-01): an 8x Gaudi Supermicro at $100,000 drew
+        # the Gaudi 2 line at $12,500 for ten days, beside a real $1,749 card
+        # and a -86% crash that never happened. A family with no card price
+        # draws a gap, never a machine.
+        db, store = self._row("1", "Supermicros SYS-820GH-TNR2 8U Server"
+                                   " 8x Intel Gaudi 2", 100000.0, 8)
+        self.assertEqual(db.execute("SELECT whole FROM listings").fetchone()[0], 1)
+        self.assertIsNone(store.product_trends(days=3).get("Intel Gaudi 2"))
+
+
+class StreetMediansTest(unittest.TestCase):
+    def test_the_street_median_ignores_machines(self):
+        # the item-page check calls a price "suspiciously under the street"
+        # using this median, so machines would make the gate looser than the
+        # board: RTX 5000 Ada measured 247.8 $/GB with PCs in the pool
+        from fp4sweep.pagecheck import medians
+        rows = [{"catalog_id": "x", "verdict": "yes", "landed_per_gb": 100.0,
+                 "whole": 0},
+                {"catalog_id": "x", "verdict": "yes", "landed_per_gb": 110.0,
+                 "whole": 0},
+                {"catalog_id": "x", "verdict": "yes", "landed_per_gb": 120.0,
+                 "whole": 0},
+                {"catalog_id": "x", "verdict": "yes", "landed_per_gb": 40.0,
+                 "whole": 1}]
+        self.assertEqual(medians(rows), {"x": 110.0})
+
 
 class GateLoopTest(unittest.TestCase):
     def _reply(self, n):
@@ -507,6 +534,9 @@ class MachineTest(unittest.TestCase):
             "Dell Alienware X16 R1 240Hz QHD+ i9-13900HK 32GB 1TB RTX 4090",
             "Dell PowerEdge R740xd GPU Server 4x RTX A6000 48GB Graphics",
             "Supermicros SYS-820GH-TNR2 8U Server 8x Intel Gaudi 2 Accelerator",
+            "ASUS ROG NUC16JNK Mini PC Ultra9-290HX RTX 5090 32GB",
+            "HIGH END WORKSTATION / GAMING COMPUTER - 2TB - 128GB DDR4 RTX 3090",
+            "TT-QuietBox 2 (Blackhole) 128GB AI Inference Box",
         ]:
             with self.subTest(title=title):
                 entry = match_catalog(title, CATALOG)[0]
@@ -523,6 +553,10 @@ class MachineTest(unittest.TestCase):
             "MSI GeForce RTX 3090 SUPRIM X 24G \u30b2\u30fc\u30df\u30f3\u30b0"
             "\u30b0\u30e9\u30d5\u30a3\u30c3\u30af\u30ab\u30fc\u30c9",
             "NVIDIA RTX 6000 Ada 48GB GPU GDDR6 PCIe 4.0 x16 Graphics Card",
+            # "Desktop PCI Express" is not a desktop PC: read that way it ate
+            # two live RTX PRO 6000 Blackwell 96GB cards
+            "NVIDIA RTX PRO 6000 Blackwell Workstation Edition 96GB GDDR7 ECC"
+            " Desktop PCI Express Pro 6000 Deep Learning AI Inference",
             "NVIDIA DGX Spark 128GB Desktop AI Supercomputer GB10",
             "Apple Mac Studio M2 Max 32GB 1TB SSD",
             "AMD Ryzen AI Max+ 395 128GB Mini PC Radeon 8060S",

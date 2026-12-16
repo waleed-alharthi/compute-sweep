@@ -243,8 +243,11 @@ def _pagecheck(db, budget: int = 60) -> None:
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="fp4sweep")
     ap.add_argument("cmd", choices=["crawl", "export", "status", "verify", "rematch",
-                                       "pagecheck"])
+                                       "pagecheck", "mark"])
     ap.add_argument("--only")
+    # how far back to re-read the stored titles: rematch's 72h is the board's
+    # own window, while `mark` restamps listings.whole across the trend series
+    ap.add_argument("--hours", type=float)
     args = ap.parse_args(argv)
     # a manual writer across the :59 timer mark once killed the hour's whole
     # crawl on SQLITE_LOCKED (schema DDL does not honour the busy timeout);
@@ -273,9 +276,14 @@ def main(argv=None):
         ok, bad = verify.run(Store(db), max_batches=120)
         print(f"[verify] {ok} real, {bad} rejected")
         export(db)
+    elif args.cmd == "mark":
+        # listings.whole only: no verdicts touched, no LLM cost
+        n = Store(db).mark_machines(load_catalog(), args.hours or 24 * 45)
+        print(f"[mark] {n} rows restamped as machine or card")
+        export(db)
     elif args.cmd == "rematch":
         # after a catalog edit: re-file live rows now, gate the moved ones
-        print(f"[rematch] {Store(db).rematch(load_catalog())}")
+        print(f"[rematch] {Store(db).rematch(load_catalog(), args.hours or 72)}")
         ok, bad = verify.run(Store(db), max_batches=120)
         print(f"[verify] {ok} real, {bad} rejected")
         export(db)

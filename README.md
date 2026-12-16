@@ -9,8 +9,13 @@ clidash FP4 MARKET panel reads.
     python3 -m fp4sweep.run crawl [--only opensooq,haraj,ebay,dubizzle,discovery,retail]
     python3 -m fp4sweep.run export
     python3 -m fp4sweep.run status
-    python3 -m fp4sweep.run rematch   # after a catalog edit: re-file live rows, re-gate moved ones
-    python3 -m unittest discover tests
+    .venv/bin/python -m fp4sweep.run rematch  # after a catalog edit: re-file live
+                                            # rows, re-gate the moved ones
+    .venv/bin/python -m fp4sweep.run mark     # restamp listings.whole (complete
+                                            # PC vs card) after a MACHINE_RE edit
+    .venv/bin/python -m unittest discover tests
+
+Use the venv: the system python3 has no pyyaml.
 
 Store: ~/.local/state/fp4sweep/market.db (listings + price_events + fx)
 Export: ~/.local/state/fp4sweep/market.json

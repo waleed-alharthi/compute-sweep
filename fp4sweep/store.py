@@ -207,10 +207,14 @@ MACHINE_RE = re.compile(
     r"|poweredge|thinkstation|galleria|precision\s*\d{3,4}|\bz\d\s?g\d"
     r"|legion\s*t\d|alienware|eluktronics|erazer|magicstr|mastercase"
     r"|supermicro\s*\d|sys-\d|inspur|uniserver"
-    # an explicit machine word
-    r"|desktop\s*pc|gaming\s*(?:pc|desk|owy)|sff\s*pc|tower\s*pc"
-    r"|workstation\s*pc|komputer|zestaw|\u3058\u305dpc|\u30c7\u30b9\u30af\u30c8\u30c3\u30d7"
-    r"|\u30b2\u30fc\u30df\u30f3\u30b0\s*(?:pc|\u30c7\u30b9\u30af)", re.I)
+    # an explicit machine word. NOT "AI Workstation" or "Desktop" alone: card
+    # titles keyword-stuff those (~18 ordinary RTX 3090 cards do). The (?![a-z])
+    # after "pc" is load-bearing: "Desktop PCI Express" is not a desktop PC, and
+    # read that way it ate two live RTX PRO 6000 Blackwell 96GB cards.
+    r"|desktop\s*pc(?![a-z])|gaming\s*(?:pc(?![a-z])|desk|owy)|sff\s*pc(?![a-z])"
+    r"|tower\s*pc(?![a-z])|mini\s*pc(?![a-z])|workstation\s*pc(?![a-z])"
+    r"|gaming\s*computer|komputer|zestaw|quietbox"
+    r"|じどpc|デスクトップ|ゲーミング\s*(?:pc|デスク)", re.I)
 # ... unless it says what it is. AliExpress and Yahoo sellers stuff "Gaming Pc"
 # and "Desktop PC" into ordinary card listings ("Hot Sale RTX 2080Ti 22g Gaming
 # Pc GeForce Rtx2080 Graphics Card"), and that veto is what keeps real cards on
@@ -441,6 +445,32 @@ class Store:
                  round(r["landed_usd"] / vram, 2) if r["landed_usd"] else None,
                  r["key"]))
             n["moved" if moved else "new" if fresh else "shrunk"] += 1
+        self.db.commit()
+        return n
+
+    def mark_machines(self, catalog, hours: float = 24 * 45) -> int:
+        """Stamp listings.whole over a window wider than the trend series.
+
+        rematch() only covers the board's 72 h and voids the verdict of every
+        row it moves, so it is the wrong tool for a flag: a machine the crawler
+        stopped seeing keeps whole=NULL, which reads as "card", and one dead
+        8x-Gaudi server pinned that family's line at $12,500 and reported a
+        -86% week that never happened (2026-12-01). This touches nothing but
+        the flag, so re-run it after any change to MACHINE_RE."""
+        cut = time.time() - hours * 3600
+        n = 0
+        rows = self.db.execute(
+            "SELECT key, title, whole FROM listings WHERE matched=1 AND last_seen>?",
+            (cut,)).fetchall()
+        for i, r in enumerate(rows):
+            if i % 500 == 499:
+                self.db.commit()  # short write locks: a crawl may be upserting
+            whole = 1 if is_machine(match_catalog(r["title"] or "", catalog)[0],
+                                    r["title"]) else 0
+            if (r["whole"] or 0) != whole:
+                self.db.execute("UPDATE listings SET whole=? WHERE key=?",
+                                (whole, r["key"]))
+                n += 1
         self.db.commit()
         return n
 

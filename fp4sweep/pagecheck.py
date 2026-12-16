@@ -216,9 +216,12 @@ def check_row(store, page_factory, row, median: float | None) -> tuple[bool, str
 
 
 def medians(active) -> dict[str, float]:
+    """The family's usual landed $/GB, cards only: a complete PC priced per
+    GPU-GB would drag the yardstick the item-page check judges cards with
+    (RTX 5000 Ada measured 247.8 with machines in the pool, 213.3 without)."""
     by = {}
     for r in active:
-        if r["verdict"] == "yes" and r["landed_per_gb"]:
+        if r["verdict"] == "yes" and r["landed_per_gb"] and not r["whole"]:
             by.setdefault(r["catalog_id"], []).append(r["landed_per_gb"])
     return {k: statistics.median(v) for k, v in by.items() if len(v) >= 3}
 
