@@ -192,7 +192,7 @@ def export(db):
             "bw": catalog.get(r["catalog_id"] or "", {}).get("bw"),
             "fp4": r["fp4"], "fit": _fit(gb),
             "min_usd": r["landed_usd"], "per_gb": r["landed_per_gb"],
-            "n": sum(1 for a in active if a["product"] == p),
+            "n": sum(1 for a in _cards(active) if a["product"] == p),
             "t7": t[-7:], "d7": _delta7(t),
         })
     street.sort(key=lambda s: s["per_gb"] or 9e9)

@@ -505,6 +505,31 @@ class StreetRowTest(unittest.TestCase):
         self.assertEqual([r["key"] for r in _street_rows(rows)], ["card"])
         self.assertEqual([r["key"] for r in _servers(rows)], ["pc"])
 
+    def test_street_n_counts_cards_not_machines(self):
+        # the n beside a family row is that family's verified CARD count; a
+        # complete PC filed in the family (whole=1) lives in SERVERS, and
+        # 2026-12-17 it was inflating a new family's n by 80 HP workstations
+        import tempfile
+        from pathlib import Path
+        from fp4sweep import run
+        db = connect(":memory:")
+        store = Store(db)
+        for eid, title, usd in [
+            ("1", "ABS Gaming PC Core i7 14700K RTX 4090 24GB 2TB SSD", 2300.0),
+            ("2", "ASUS TUF GeForce RTX 4090 24GB Used Working", 2500.0),
+        ]:
+            store.upsert(Candidate(source="t", ext_id=eid, url="u", title=title,
+                                   price=usd, currency="USD"), CATALOG)
+            store.set_verdict(f"t:{eid}", True, 1, 24, "RTX 4090 card", "test")
+        name = next(f["name"] for f in CATALOG if f["id"] == "rtx4090")
+        with tempfile.TemporaryDirectory() as td, \
+                mock.patch.object(run, "EXPORT_PATH", Path(td) / "market.json"):
+            run.export(db)
+            payload = json.loads((Path(td) / "market.json").read_text())
+        rows = [s for s in payload["street"] if s["product"] == name]
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["n"], 1)
+
 
 class MachineTest(unittest.TestCase):
     def test_a_pc_in_a_card_family_is_flagged_and_prices_nothing(self):
@@ -720,6 +745,43 @@ class FamilyPatternTest(unittest.TestCase):
         self.assertEqual(self.filed("GUNNIR Arc Pro B50 Low Profile 16GB"),
                          "arcb50")
         self.assertEqual(self.filed("Intel Arc Pro B60 24GB"), "arcb60")
+
+    def test_ada_workstation_families(self):
+        # added 2026-12-17 (rtx4500ada / rtxa4500 / rtx4000sffada): clean
+        # titles land, lineup stuffing and Blackwell-PRO bait do not
+        self.assertEqual(
+            self.filed("NVIDIA RTX 4500 Ada Generation 24GB GDDR6"),
+            "rtx4500ada")
+        self.assertEqual(
+            self.filed("NVIDIA RTX A4500 20GB GDDR6 Graphic Board"),
+            "rtxa4500")
+        self.assertEqual(
+            self.filed("NVIDIA RTX 4000 SFF Ada 20GB Low Profile"),
+            "rtx4000sffada")
+        for t in ("Brand New Gaming Card 6GB 12GB 16G 20GB 24GB 48GB RTX "
+                  "A2000 A4000 A4500 A5000 A5500 A6000 Graphics Card",
+                  "For NVIDIA Blackwell RTX 2000 Ada 4500 Ada PRO2000 "
+                  "PRO4000 PRO5000 GDDR7 With ECC",
+                  "NVIDIA Quadro RTX 4000 SFF A6000 48GB Graphics Card",
+                  "GPU RTX 4000 SFF A5500 A6000 wholesale"):
+            for fam in ("rtx4500ada", "rtxa4500", "rtx4000sffada"):
+                self.assertNotEqual(self.filed(t), fam, t)
+        # the A4500 HAS NVLink: ready/pair titles are real stock; the bridge
+        # accessory dies in ACCESSORY_RE, not in the family reject
+        self.assertEqual(
+            self.filed("NVIDIA RTX A4500 20GB GDDR6 NVLink Ready"),
+            "rtxa4500")
+        from fp4sweep.store import ACCESSORY_RE, gpu_count
+        self.assertTrue(ACCESSORY_RE.search(
+            "For NVLink Bridge 2-slot for RTX A4500/A6000 Graphics Card"))
+        self.assertFalse(ACCESSORY_RE.search(
+            "NVIDIA RTX A4500 20GB GDDR6 NVLink Ready Workstation Card"))
+        # a pile listing with a bridge in the box is still a card pile
+        self.assertFalse(ACCESSORY_RE.search(
+            "2x NVIDIA GeForce RTX 3090 24GB Turbo Blower + NVLink Bridge"))
+        # Japanese multi-card lots: 2枚セット is a pair, 1枚 stays a single
+        self.assertEqual(gpu_count("2枚セット総計40GB VRAM NVIDIA RTX A4500"), 2)
+        self.assertEqual(gpu_count("NVIDIA RTX A4500 1枚 動作確認済"), 1)
 
 
 if __name__ == "__main__":

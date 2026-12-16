@@ -197,6 +197,7 @@
     - notebook
     - mobile
     - "\\ba2000\\b|\\ba4000\\b|\\ba5000\\b|\\ba5500\\b|\\ba6000\\b|nvlink|bridge"
+    - "pro\\s*\\d{4}|blackwell|gddr7"
   patterns:
     - "4500\\s*ada"
     - "ada.{0,15}4500"
@@ -207,12 +208,17 @@
   fp: fp16
   bw: 640
   floor_usd: 700
-  note: NVIDIA datasheet 640GB/s; gap listed 2026-12-01, supply confirmed 2026-12-17
+  note: >-
+    NVIDIA datasheet 640GB/s; gap listed 2026-12-01, supply confirmed
+    2026-12-17. No nvlink reject - the A4500 is the one card of the three
+    with NVLink, so NVLink-ready/pair titles are real stock; bridge
+    accessories die in ACCESSORY_RE
   reject:
     - laptop
     - notebook
     - mobile
-    - "\\ba2000\\b|\\ba4000\\b|\\ba5000\\b|\\ba5500\\b|\\ba6000\\b|nvlink|bridge"
+    - "\\ba2000\\b|\\ba4000\\b|\\ba5000\\b|\\ba5500\\b|\\ba6000\\b"
+    - "pro\\s*\\d{4}|blackwell|gddr7"
   patterns:
     - "\\ba4500\\b"
 - id: rtx4000sffada
@@ -228,7 +234,7 @@
     - laptop
     - notebook
     - mobile
-    - "\\b4500\\b|\\b5000\\b|\\b6000\\b|\\ba2000\\b|\\ba4000\\b|\\ba5000\\b|nvlink|bridge"
+    - "\\b4500\\b|\\b5000\\b|\\b6000\\b|\\ba2000\\b|\\ba4000\\b|\\ba5000\\b|\\ba5500\\b|\\ba6000\\b|nvlink|bridge|pro\\s*\\d{4}|blackwell|gddr7"
   patterns:
     - "4000\\s*sff"
     - "sff.{0,15}4000"

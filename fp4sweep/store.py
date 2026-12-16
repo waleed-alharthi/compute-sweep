@@ -107,7 +107,12 @@ ACCESSORY_RE = re.compile(
     r"water\s?block|backplate|bracket|shroud|riser|riserless|schematic|"
     r"thermal pad|\bfan\b|cooler|heatsink|\bcable\b|adapter|sleeve|"
     r"\bcase\b|\bpsu\b|\bmb\b|motherboard|repair|donor|\bshell\b|"
-    r"shaper|\bstand\b|holder|\bport|liquid \b|water\s?cool", re.I)
+    r"shaper|\bstand\b|holder|\bport|liquid \b|water\s?cool|"
+    # bridge accessories: the A4500 family keeps NVLink in its titles (the
+    # card has NVLink), so the bridge itself is filtered here, not per-family.
+    # A pile listing ("2x RTX 3090 ... + NVLink Bridge") sells cards, so the
+    # anchored lookahead spares anything naming a card count.
+    r"^(?!.*\b\d+\s*x\b).*\b(?:nvlink|sli)\s*bridges?\b", re.I)
 
 # editorial pages the discovery adapter trips over: buyer's guides, FAQ,
 # "vs" explainers. A listing is a thing you can buy; a question is not.
@@ -154,6 +159,11 @@ def gpu_count(title: str) -> int:
     """"4x RTX 5090" / "quad 5090" workstations: the price is for the pile,
     so the pile's VRAM is what $/GB must divide by."""
     t = title.lower().replace("\u00d7", "x")
+    # Japanese multi-card lots: "2枚セット" (2-piece set) names the pile.
+    # "1枚" is a single card and must stay 1.
+    m = re.search(r"(\d{1,2})\s*枚", t)
+    if m and int(m.group(1)) > 1:
+        return int(m.group(1))
     # "pcs"/"pieces"/"units", never a bare "pc" ("WIFI 7 PC" is a computer)
     # and never stock ("4 UNITS AVAILABLE" sells them one at a time)
     m = re.search(r"\b(\d{1,2})\s*(?:pcs\b|pieces?\b|units?\b)"

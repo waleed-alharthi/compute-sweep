@@ -125,6 +125,7 @@ EBAY_TERMS = ("rtx 5090", "rtx pro 6000 blackwell", "rtx pro 5000 blackwell",
               "tesla m40 24gb", "a100 80gb", "a40 48gb", "a30 24gb",
               "rtx 6000 ada 48gb", "quadro rtx 8000 48gb",
               "quadro rtx 6000 24gb", "titan rtx 24gb",
+              "rtx 4500 ada", "rtx a4500 20gb", "rtx 4000 sff ada",
               "2080 ti 22gb", "rtx 3090 48gb", "tesla a16 64gb",
               "gaudi 3 128gb", "intel gaudi 2 hl-225h", "mi325x",
               "mi50 32gb", "mi60 32gb", "mi100 32gb", "mi210 64gb",
@@ -694,6 +695,7 @@ FAMILY_TERMS = (
     "rtx 5090 96gb", "rtx 4080 super 32gb", "l20 48gb",
     "rtx pro 5500", "ryzen ai max+ 495", "atlas 350",
     "rtx 3080 20gb", "arc pro b50", "mi350p 144gb",
+    "rtx 4500 ada", "rtx a4500 20gb", "rtx 4000 sff ada",
 )
 
 
