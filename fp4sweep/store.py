@@ -214,7 +214,7 @@ MACHINE_RE = re.compile(
     r"|\bi[3579][\s-]\d{4}|\br[3579][\s-]\d{4}|ryzen\s*[3579][\s-]?\d{3,4}"
     r"|threadripper|\bxeon\b|\bepyc\b"
     # an OEM machine line or a system integrator
-    r"|poweredge|thinkstation|galleria|precision\s*\d{3,4}|\bz\d\s?g\d"
+    r"|poweredge|thinkstation|galleria|precision\s*\d{3,4}|\bz\d\s?g\d|\bz2\s?mini\b"
     r"|legion\s*t\d|alienware|eluktronics|erazer|magicstr|mastercase"
     r"|supermicro\s*\d|sys-\d|inspur|uniserver"
     # an explicit machine word. NOT "AI Workstation" or "Desktop" alone: card

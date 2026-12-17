@@ -548,6 +548,18 @@ class MachineTest(unittest.TestCase):
         from fp4sweep.run import _street_rows
         self.assertEqual([r["key"] for r in _street_rows(store.active())], ["t:2"])
 
+    def test_z2_mini_workstations_are_machines(self):
+        # HP Z2 Mini G1i with a named GPU is a complete workstation, not a
+        # card (2026-12-17: it sat in the RTX 4000 SFF family with whole=0);
+        # the G1a Strix Halo boxes stay exempt because the family IS a box
+        entry = next(f for f in CATALOG if f["id"] == "rtx4000sffada")
+        self.assertTrue(is_machine(
+            entry, "HP Z2 Mini G1i Desktop, Ultra 7, 64 GB DDR5, 1 TB SSD, "
+                   "NVIDIA RTX 4000 SFF ADA"))
+        sh = next(f for f in CATALOG if f["id"] == "strixhalo")
+        self.assertFalse(is_machine(
+            sh, "HP Z2 Mini G1a Ryzen AI Max+ PRO 395 128GB RAM 1TB SSD"))
+
     def test_machines_are_named_as_machines(self):
         # every title here is a live row the board was pricing as a card
         for title in [
@@ -782,6 +794,12 @@ class FamilyPatternTest(unittest.TestCase):
         # Japanese multi-card lots: 2枚セット is a pair, 1枚 stays a single
         self.assertEqual(gpu_count("2枚セット総計40GB VRAM NVIDIA RTX A4500"), 2)
         self.assertEqual(gpu_count("NVIDIA RTX A4500 1枚 動作確認済"), 1)
+        # the HP Z2 Mini G1a spelling "AI Max+ PRO 395" is the same chip
+        self.assertEqual(
+            self.filed("HP Z2 Mini G1a Ryzen AI Max+ PRO 395 128GB RAM 1TB SSD"),
+            "strixhalo")
+        self.assertEqual(self.filed("Ryzen AI Max+ PRO 495 192GB"),
+                         "gorgonhalo")
 
 
 if __name__ == "__main__":
