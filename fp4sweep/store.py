@@ -9,7 +9,7 @@ from pathlib import Path
 
 import yaml
 
-from .config import DB_PATH, MIN_VRAM
+from .config import AUCTION_SNIPE_H, DB_PATH, MIN_VRAM
 from .model import Candidate
 
 _SCHEMA = """
@@ -55,7 +55,10 @@ _NEW_COLS = (("ship", "TEXT"), ("landed_usd", "REAL"), ("landed_per_gb", "REAL")
              ("page_ts", "REAL"), ("page_ok", "INTEGER"), ("page_note", "TEXT"),
              ("page_usd", "REAL"), ("page_src_price", "REAL"),
              # 1 when the title is a whole PC/server filed under its GPU
-             ("whole", "INTEGER"))
+             ("whole", "INTEGER"),
+             # 1 when the row is a pure auction closing inside the snipe
+             # window: a snipe lead, kept off every board price surface
+             ("snipe", "INTEGER"))
 
 _CATALOG_PATH = Path(__file__).parent / "catalog.yaml"
 
@@ -346,12 +349,19 @@ class Store:
             matched = 0
             per_gb = None
         whole = 1 if matched and is_machine(entry, c.title) else 0
+        # a pure auction closing inside the snipe window is a lead, not a
+        # street price: it leaves every board surface and the wall shows it
+        # in its own lane with the clock and the discount
+        meta = c.meta or {}
+        end = meta.get("end")
+        snipe = 1 if (matched and end and not meta.get("bin")
+                      and 0 < end - now < AUCTION_SNIPE_H * 3600) else 0
         self.db.execute("""
           INSERT INTO listings(key,source,ext_id,url,title,price,currency,usd,prev_usd,
             region,country,condition,stock,evidence,catalog_id,product,vram,fp4,
             usd_per_gb,matched,first_seen,last_seen,last_price_change,hits,raw,
-            ship,landed_usd,landed_per_gb,units,whole)
-          VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+            ship,landed_usd,landed_per_gb,units,whole,snipe)
+          VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
           ON CONFLICT(key) DO UPDATE SET
             title=excluded.title, url=excluded.url, price=excluded.price, currency=excluded.currency,
             usd=excluded.usd, prev_usd=excluded.prev_usd, condition=excluded.condition,
@@ -362,7 +372,7 @@ class Store:
             last_seen=excluded.last_seen, last_price_change=excluded.last_price_change,
             hits=hits+1, raw=excluded.raw, ship=excluded.ship,
             landed_usd=excluded.landed_usd, landed_per_gb=excluded.landed_per_gb,
-            units=excluded.units, whole=excluded.whole,
+            units=excluded.units, whole=excluded.whole, snipe=excluded.snipe,
             verdict=CASE WHEN listings.title=excluded.title
                          AND listings.catalog_id IS excluded.catalog_id
                          THEN listings.verdict END,
@@ -380,7 +390,7 @@ class Store:
               now, now, change, (old["hits"] + 1) if old else 1,
               json.dumps(c.meta, ensure_ascii=False),
               ship, land, round(land / vram, 2) if land and matched else None,
-              units, whole))
+              units, whole, snipe))
         self.db.commit()
 
     def to_usd(self, amount: float, cur: str) -> float | None:
@@ -494,8 +504,17 @@ class Store:
         return self.db.execute(
             "SELECT * FROM listings WHERE matched=1 AND last_seen>? "
             "AND landed_per_gb IS NOT NULL AND verdict='yes' "
-            "AND COALESCE(page_ok, 1) != 0 "
+            "AND COALESCE(page_ok, 1) != 0 AND COALESCE(snipe, 0) = 0 "
             "ORDER BY landed_per_gb ASC", (cut,)).fetchall()
+
+    def snipe_rows(self, hours: float = 72.0) -> list[sqlite3.Row]:
+        """Pure auctions inside the snipe window: blessed and live, but never
+        on the street - a bid that will close higher must not print as today's
+        cheapest. The export turns these into the wall's snipe lane."""
+        cut = time.time() - hours * 3600
+        return self.db.execute(
+            "SELECT * FROM listings WHERE snipe=1 AND matched=1 AND verdict='yes' "
+            "AND last_seen>? ORDER BY landed_per_gb ASC", (cut,)).fetchall()
 
     def record_sightings(self) -> int:
         """Snapshot every verified, live listing into today's sightings.
@@ -607,6 +626,7 @@ class Store:
         return self.db.execute(
             "SELECT * FROM listings WHERE matched=1 AND first_seen>? "
             "AND verdict='yes' AND COALESCE(page_ok,1)!=0 "
+            "AND COALESCE(snipe,0)=0 "
             "ORDER BY first_seen DESC", (cut,)).fetchall()
 
     def drops(self, hours: float = 168.0) -> list[sqlite3.Row]:
@@ -615,7 +635,8 @@ class Store:
         for r in self.db.execute(
                 "SELECT * FROM listings WHERE matched=1 "
                 "AND last_price_change>? AND prev_usd>0 "
-                "AND verdict='yes' AND COALESCE(page_ok,1)!=0", (cut,)):
+                "AND verdict='yes' AND COALESCE(page_ok,1)!=0 "
+                "AND COALESCE(snipe,0)=0", (cut,)):
             pct = (r["usd"] - r["prev_usd"]) / r["prev_usd"] * 100
             if pct <= -5:
                 rows.append((r, round(pct, 1)))
@@ -651,7 +672,7 @@ class Store:
             # baseboard or server once pinned MI300X's series 40% low, and a
             # whole gaming PC is not a card family's street price either
             "AND verdict='yes' AND COALESCE(page_ok,1)!=0 "
-            "AND COALESCE(whole,0)=0",
+            "AND COALESCE(whole,0)=0 AND COALESCE(snipe,0)=0",
             (starts[0] - day,)).fetchall()
         if not rows:
             return {}

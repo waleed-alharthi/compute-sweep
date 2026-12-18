@@ -14,7 +14,7 @@ import sys
 import time
 
 from . import adapters
-from .config import EXPORT_PATH
+from .config import AUCTION_SNIPE_H, EXPORT_PATH, SNIPE_DISC_PCT
 from . import pagecheck, verify
 from .fetch import FetchError, _direct, close_stealth
 from .store import Store, connect, load_catalog, refresh_fx
@@ -197,6 +197,34 @@ def export(db):
         })
     street.sort(key=lambda s: s["per_gb"] or 9e9)
 
+    # snipe lane: pure auctions closing inside the window, priced against the
+    # family's verified street so the discount is the same number the board
+    # uses everywhere else
+    street_pg = {s["product"]: s["per_gb"] for s in street if s["per_gb"]}
+    snipes = []
+    for r in store.snipe_rows():
+        end = (json.loads(r["raw"] or "{}") or {}).get("end")
+        if not end:
+            continue
+        left = end - now
+        if left <= 0 or left > AUCTION_SNIPE_H * 3600:
+            continue
+        mkt = street_pg.get(r["product"])
+        if not mkt or not r["landed_per_gb"]:
+            continue  # no verified market to be below
+        if r["landed_per_gb"] > (100 - SNIPE_DISC_PCT) / 100 * mkt:
+            continue  # at or above the street: not a snipe, just a listing
+        snipes.append({
+            "product": r["product"], "title": r["title"][:90], "url": r["url"],
+            "gb": r["vram"], "src": r["source"], "cond": r["condition"],
+            "usd": r["usd"], "landed_usd": r["landed_usd"],
+            "per_gb": r["landed_per_gb"], "market_per_gb": mkt,
+            "disc_pct": (round(100 - 100 * r["landed_per_gb"] / mkt, 1)
+                         if mkt and r["landed_per_gb"] else None),
+            "left_h": round(left / 3600, 1),
+        })
+    snipes.sort(key=lambda s: s["left_h"])
+
     payload = {
         "generated": now,
         "stats": {
@@ -213,6 +241,7 @@ def export(db):
         "best": [_row(r, now) for r in _diverse(_cards(active), 40)],
         "servers": [_row(r, now) for r in _servers(active)],
         "street": street,
+        "snipes": snipes[:12],
         "unknown": [{"title": r["title"][:80], "src": r["source"],
                      "usd": r["usd"], "url": r["url"]} for r in unknown[:20]],
     }

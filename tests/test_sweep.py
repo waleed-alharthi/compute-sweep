@@ -138,7 +138,14 @@ class YahooJpTest(unittest.TestCase):
                 mock.patch.object(adapters, "get", return_value=(page, "direct")):
             got = list(adapters.yahoojp(sleep=0))
         self.assertEqual([(c.ext_id, c.price, c.condition) for c in got],
-                         [("x1", 200000, "used"), ("z2", 226900, "new")])
+                         [("x1", 200000, "used"), ("z2", 226900, "new"),
+                          ("p3", 10000, "used")])
+        # the end time travels in meta for the store's snipe tagging: p3 is
+        # a pure auction closing in an hour, i.e. a snipe lead, not a skip
+        self.assertIsNotNone(got[2].meta.get("end"))
+        self.assertFalse(got[2].meta.get("bin"))
+        self.assertIsNotNone(got[0].meta.get("end"))
+        self.assertTrue(got[1].meta.get("bin"))
         self.assertEqual(got[0].currency, "JPY")
 
 
@@ -813,6 +820,58 @@ class FamilyPatternTest(unittest.TestCase):
             "strixhalo")
         self.assertEqual(self.filed("Ryzen AI Max+ PRO 495 192GB"),
                          "gorgonhalo")
+
+
+class SnipeLaneTest(unittest.TestCase):
+    def test_ending_soon_bids_leave_the_board_and_enter_the_snipe_lane(self):
+        # Waleed wants the auctions he can snipe, not a street price that a
+        # closing bid will outrun: a pure auction inside the window leaves
+        # every board surface and ships in its own export lane (2026-12-18)
+        import tempfile
+        from pathlib import Path
+        from fp4sweep import run
+        db = connect(":memory:")
+        store = Store(db)
+        now = time.time()
+        soon = Candidate(source="yahoojp", ext_id="s1", url="u1",
+                         title="NVIDIA Tesla P40 24GB GPU auction",
+                         price=2000.0, currency="USD",
+                         meta={"end": now + 6 * 3600, "bin": False,
+                               "ship": "proxy"})
+        later = Candidate(source="yahoojp", ext_id="s2", url="u2",
+                          title="NVIDIA Tesla P40 24GB GPU auction",
+                          price=5000.0, currency="USD",
+                          meta={"end": now + 48 * 3600, "bin": False,
+                                "ship": "proxy"})
+        buy = Candidate(source="yahoojp", ext_id="s3", url="u3",
+                        title="NVIDIA Tesla P40 24GB GPU buy now",
+                        price=4000.0, currency="USD",
+                        meta={"end": now + 6 * 3600, "bin": True,
+                              "ship": "proxy"})
+        dear = Candidate(source="yahoojp", ext_id="s4", url="u4",
+                         title="NVIDIA Tesla P40 24GB GPU auction",
+                         price=9000.0, currency="USD",
+                         meta={"end": now + 6 * 3600, "bin": False,
+                               "ship": "proxy"})
+        for c in (soon, later, buy, dear):
+            store.upsert(c, CATALOG)
+            store.set_verdict(f"yahoojp:{c.ext_id}", True, 1, 24, "p40", "test")
+        active_keys = {r["key"] for r in store.active()}
+        self.assertNotIn("yahoojp:s1", active_keys)
+        self.assertIn("yahoojp:s2", active_keys)
+        self.assertIn("yahoojp:s3", active_keys)
+        self.assertNotIn("yahoojp:s1", [r["key"] for r in store.news()])
+        # the flag is about timing; the discount filter happens at export
+        self.assertEqual(sorted(r["key"] for r in store.snipe_rows()),
+                         ["yahoojp:s1", "yahoojp:s4"])
+        with tempfile.TemporaryDirectory() as td, \
+                mock.patch.object(run, "EXPORT_PATH", Path(td) / "market.json"):
+            run.export(db)
+            payload = json.loads((Path(td) / "market.json").read_text())
+        lanes = [s for s in payload["snipes"] if s["product"] == "Tesla P40"]
+        self.assertEqual(len(lanes), 1)  # s4 ends soon but sits above street
+        self.assertAlmostEqual(lanes[0]["left_h"], 6.0, delta=0.2)
+        self.assertGreaterEqual(lanes[0]["disc_pct"], 25)
 
 
 if __name__ == "__main__":

@@ -794,9 +794,11 @@ def alibaba(sleep: float = 1.5, pages: int = 2):
 def yahoojp(sleep: float = 2.0):
     """Yahoo! Auctions Japan: domestic-only sellers, bought through a proxy
     (Buyee/ZenMarket) - which is why it is ranked with a proxy surcharge.
-    Uses the buy-now price when there is one, else the current bid, and
-    keeps only auctions with more than 12h left. The search page moved to
-    Next.js (2026-10): the items live in __NEXT_DATA__, not data-* attrs."""
+    Uses the buy-now price when there is one, else the current bid. The end
+    time travels in the candidate meta: the store tags auctions closing
+    inside AUCTION_SNIPE_H as snipe leads and keeps them off the street
+    (a bid ending soon closes higher than today's price). The search page
+    moved to Next.js (2026-10): items live in __NEXT_DATA__."""
     now = time.time()
     for term in FAMILY_TERMS:
         url = ("https://auctions.yahoo.co.jp/search/search?"
@@ -822,13 +824,12 @@ def yahoojp(sleep: float = 2.0):
                 end = dt.datetime.fromisoformat(it.get("endTime") or "").timestamp()
             except ValueError:
                 end = None
-            if end and end - now < 12 * 3600 and not bin_:
-                continue  # a bid ending soon will close far above today's price
             yield Candidate(source="yahoojp", ext_id=aid,
                             url="https://auctions.yahoo.co.jp/jp/auction/" + aid,
                             title=html.unescape(title), price=bin_ or price,
                             currency="JPY", country="jp",
                             condition="new" if it.get("itemCondition") == "NEW"
                             else "used", evidence=rung,
-                            meta={"term": term, "ship": "proxy", "bin": bool(bin_)})
+                            meta={"term": term, "ship": "proxy", "bin": bool(bin_),
+                                  "end": end})
         time.sleep(sleep)
