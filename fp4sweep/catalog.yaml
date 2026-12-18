@@ -105,7 +105,7 @@
   loose:
     - "nvidia\\s+spark|spark.{0,8}dgx|dgx.{0,8}spark"
   vram_overrides:
-    - ["\\b64\\s*g(?!\\s*(?:ssd|storage|nvme))", 64]   # DGX Spark 64GB, from 2026-10-23
+    - ["\\b64\\s*g(?!\\s*b?\\s*(?:ssd|storage|nvme))", 64]   # DGX Spark 64GB, from 2026-10-23
 - id: jetsonthor
   name: Jetson AGX Thor
   vram: 128
@@ -672,11 +672,11 @@
     - "mac\\s*studio"
   vram_overrides:
     # sizes must not be storage: "36GB RAM 512GB SSD" is a 36GB machine
-    - ["512\\s*g(?!\\s*(?:ssd|flash|nvme|storage|pci))", 512]
-    - ["256\\s*g(?!\\s*(?:ssd|flash|nvme|storage|pci))", 256]
-    - ["192\\s*g(?!\\s*(?:ssd|flash|nvme|storage|pci))", 192]
-    - ["128\\s*g(?!\\s*(?:ssd|flash|nvme|storage|pci))", 128]
-    - ["\\b64\\s*g(?!\\s*(?:ssd|flash|nvme|storage|pci))", 64]
+    - ["512\\s*g(?!\\s*b?\\s*(?:ssd|flash|nvme|storage|pci))", 512]
+    - ["256\\s*g(?!\\s*b?\\s*(?:ssd|flash|nvme|storage|pci))", 256]
+    - ["192\\s*g(?!\\s*b?\\s*(?:ssd|flash|nvme|storage|pci))", 192]
+    - ["128\\s*g(?!\\s*b?\\s*(?:ssd|flash|nvme|storage|pci))", 128]
+    - ["\\b64\\s*g(?!\\s*b?\\s*(?:ssd|flash|nvme|storage|pci))", 64]
     - ["\\b36\\s*g", 36]   # M4 Max base
     - ["\\b32\\s*g(?:b)?\\s*(?:ram|unified|lpddr)", 32]
 - id: macmini
@@ -696,10 +696,10 @@
   patterns:
     - "mac\\s*mini"
   vram_overrides:
-    - ["\\b64\\s*g(?!\\s*(?:ssd|flash|storage))", 64]
-    - ["\\b48\\s*g(?!\\s*(?:ssd|flash|storage))", 48]
-    - ["\\b32\\s*g(?!\\s*(?:ssd|flash|storage))", 32]
-    - ["\\b24\\s*g(?!\\s*(?:ssd|flash|storage))", 24]
+    - ["\\b64\\s*g(?!\\s*b?\\s*(?:ssd|flash|storage))", 64]
+    - ["\\b48\\s*g(?!\\s*b?\\s*(?:ssd|flash|storage))", 48]
+    - ["\\b32\\s*g(?!\\s*b?\\s*(?:ssd|flash|storage))", 32]
+    - ["\\b24\\s*g(?!\\s*b?\\s*(?:ssd|flash|storage))", 24]
 - id: macbook
   name: MacBook Pro (M Max)
   vram: 128

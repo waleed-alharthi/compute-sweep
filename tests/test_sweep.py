@@ -794,6 +794,19 @@ class FamilyPatternTest(unittest.TestCase):
         # Japanese multi-card lots: 2枚セット is a pair, 1枚 stays a single
         self.assertEqual(gpu_count("2枚セット総計40GB VRAM NVIDIA RTX A4500"), 2)
         self.assertEqual(gpu_count("NVIDIA RTX A4500 1枚 動作確認済"), 1)
+
+    def test_storage_sizes_are_not_vram(self):
+        # "512GB SSD" is storage, not memory: the SSD negative-lookahead in
+        # the size overrides must skip the B in "GB" too, or backtracking
+        # over b? prices a Mac Studio at $5/GB on its SSD (2026-12-18)
+        from fp4sweep.store import match_catalog
+        for t, want in (("Apple Mac Studio M5 Max 36GB RAM 512GB SSD", 36),
+                        ("Apple Mac Studio M5 Ultra 512GB RAM 8TB SSD", 512),
+                        ("DGX Spark 64GB 1TB SSD", 64)):
+            e, v = match_catalog(t, self.cat)
+            self.assertEqual(v, want, t)
+
+    def test_strixhalo_pro_spelling(self):
         # the HP Z2 Mini G1a spelling "AI Max+ PRO 395" is the same chip
         self.assertEqual(
             self.filed("HP Z2 Mini G1a Ryzen AI Max+ PRO 395 128GB RAM 1TB SSD"),
