@@ -235,6 +235,9 @@ def export(db):
             # gate queue depth: a gate that dies silently (Nov 21-30 outage)
             # shows up here as a number that only grows
             "unjudged": store.pending_count(),
+            # the wall shows the count even at zero: an empty lane with the
+            # key present reads "nothing closing under market"
+            "snipes": len(snipes),
         },
         "news": [_row(r, now) for r in news[:20]],
         "drops": [dict(_row(r, now), drop_pct=pct) for r, pct in drops[:10]],
