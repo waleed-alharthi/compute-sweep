@@ -102,7 +102,7 @@ _WORD_COUNTS = {"dual": 2, "twin": 2, "triple": 3, "quad": 4}
 # something you can pay
 WANTED_RE = re.compile(
     r"\b(wanted|wanting|looking for|seeking|hunting|ankauf)\b|"
-    r"\bwir kaufen\b|^\s*suche\b|"
+    r"\bwir kaufen\b|^[^\w]{0,3}suche\b|"
     r"مطلوب|أبحث|ابحث|نبحث|نريد|اريده", re.I)
 
 # accessory/part titles that match a GPU pattern but are not the card
@@ -216,6 +216,11 @@ MACHINE_RE = re.compile(
     r"core\s*i[3579][\s-]|core\s*ultra\s*[3579]|ultra\s*[579]\s*\d{3}"
     r"|\bi[3579][\s-]\d{4}|\br[3579][\s-]\d{4}|ryzen\s*[3579][\s-]?\d{3,4}"
     r"|threadripper|\bxeon\b|\bepyc\b"
+    # bare modern CPU models: German/AE setup ads name the chip without a
+    # brand word ("9950X3D 64GB DDR5", "Astra 9800 X3D"); none of these
+    # tokens is a GPU SKU (7900x/7900xt stay apart by the \b after x)
+    r"|\b(?:9[68]00\s*x3d|99[05]0\s*x3d|7950\s*x3d|14900[kf]?|285k|265k|"
+    r"9700x|7950x|7900x|5800x3d)\b"
     # an OEM machine line or a system integrator
     r"|poweredge|thinkstation|galleria|precision\s*\d{3,4}|\bz\d\s?g\d|\bz2\s?mini\b"
     r"|legion\s*t\d|alienware|eluktronics|erazer|magicstr|mastercase"
@@ -224,7 +229,7 @@ MACHINE_RE = re.compile(
     # titles keyword-stuff those (~18 ordinary RTX 3090 cards do). The (?![a-z])
     # after "pc" is load-bearing: "Desktop PCI Express" is not a desktop PC, and
     # read that way it ate two live RTX PRO 6000 Blackwell 96GB cards.
-    r"|desktop\s*pc(?![a-z])|gaming\s*(?:pc(?![a-z])|desk|owy)|sff\s*pc(?![a-z])"
+    r"|desktop\s*pc(?![a-z])|gaming[\s-]*(?:pc(?![a-z])|desk|owy)|sff\s*pc(?![a-z])"
     r"|tower\s*pc(?![a-z])|mini\s*pc(?![a-z])|workstation\s*pc(?![a-z])"
     r"|gaming\s*computer|komputer|zestaw|quietbox"
     r"|じどpc|デスクトップ|ゲーミング\s*(?:pc|デスク)", re.I)
@@ -485,6 +490,8 @@ class Store:
         for i, r in enumerate(rows):
             if i % 500 == 499:
                 self.db.commit()  # short write locks: a crawl may be upserting
+            if WANTED_RE.search(r["title"] or ""):
+                continue  # a wanted ad is not a machine either
             whole = 1 if is_machine(match_catalog(r["title"] or "", catalog)[0],
                                     r["title"]) else 0
             if (r["whole"] or 0) != whole:

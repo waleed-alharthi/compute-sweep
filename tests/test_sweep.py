@@ -555,6 +555,28 @@ class MachineTest(unittest.TestCase):
         from fp4sweep.run import _street_rows
         self.assertEqual([r["key"] for r in _street_rows(store.active())], ["t:2"])
 
+    def test_setup_ads_and_bare_cpu_models_are_machines(self):
+        # run-4 gaps: hyphenated "Gaming-PC" and bare CPU models without a
+        # brand word named complete setups the regex read as cards
+        from fp4sweep.store import WANTED_RE
+        for title in ("High-End Gaming-PC RTX 5090 - White RGB Edition",
+                      "Ultimate RTX 5090 White Gaming Setup 9950X3D 64GB DDR5",
+                      "High-End Gaming-PC | RTX 5090 Suprim SOC | 9800 X3D",
+                      "High-End Gaming-PC ASUS RTX 5090 Astral 9950X3D 96GB RAM"):
+            with self.subTest(title=title):
+                self.assertTrue(is_machine(
+                    {"id": "rtx5090"}, title), title)
+        # the new CPU tokens must not eat GPU SKUs that start the same
+        for title in ("Sapphire PULSE Radeon RX 7900 XT 20GB GDDR6",
+                      "ASUS TUF GeForce RTX 5090 32GB OC Edition"):
+            with self.subTest(title=title):
+                self.assertFalse(is_machine({"id": "rx7900xtx"}, title), title)
+        # wanted ads carry emoji prefixes: "Suche" was anchored to the line
+        # start and the ads sailed through
+        self.assertTrue(WANTED_RE.search("❌Suche Gaming-PC mit RTX 5090 ❌"))
+        self.assertTrue(WANTED_RE.search("Suche Gaming-PC mit RTX 5090"))
+        self.assertFalse(WANTED_RE.search("RTX 5090 Gaming PC 5000 Euro"))
+
     def test_z2_mini_workstations_are_machines(self):
         # HP Z2 Mini G1i with a named GPU is a complete workstation, not a
         # card (2026-12-17: it sat in the RTX 4000 SFF family with whole=0);
