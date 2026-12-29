@@ -56,6 +56,26 @@
   floor_usd: 1100
   patterns:
     - "rtx\\s*pro\\s*4000"
+- id: rtxpro2000bw
+  name: RTX PRO 2000 Blackwell
+  vram: 16
+  fp: fp4
+  bw: 288
+  floor_usd: 500
+  note: >-
+    NVIDIA datasheet 288GB/s / 16GB GDDR7 ECC (workstation-datasheet-blackwell-
+    rtx-pro-2000 pdf); gap listed 2026-12-29, supply confirmed same day (PNY /
+    refurb / retail 16GB listings). Low-end pro card, floor kept low so real
+    cheap stock is not vetoed; the gate still rejects fakes
+  reject:
+    - laptop
+    - notebook
+    - mobile
+    - "\\bada\\b|\\ba2000\\b|\\b2080\\b|\\b3060\\b|\\b4060\\b"
+  patterns:
+    - "rtx\\s*pro\\s*2000"
+    - "pro\\s*2000\\s*blackwell"
+    - "2000\\s*blackwell"
 - id: rtx5090_96
   name: RTX 5090 96GB (CN mod)
   vram: 96

@@ -696,6 +696,7 @@ FAMILY_TERMS = (
     "rtx pro 5500", "ryzen ai max+ 495", "atlas 350",
     "rtx 3080 20gb", "arc pro b50", "mi350p 144gb",
     "rtx 4500 ada", "rtx a4500 20gb", "rtx 4000 sff ada",
+    "rtx pro 2000 blackwell",
 )
 
 
