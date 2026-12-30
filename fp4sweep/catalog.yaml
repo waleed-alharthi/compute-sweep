@@ -59,6 +59,8 @@
 - id: rtxpro2000bw
   name: RTX PRO 2000 Blackwell
   vram: 16
+  min_vram: 16   # below the global MIN_VRAM: without the override every 16GB
+                 # card fails the gate and the family is dead on the board
   fp: fp4
   bw: 288
   floor_usd: 500
