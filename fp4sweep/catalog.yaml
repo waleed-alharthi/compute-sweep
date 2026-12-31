@@ -564,6 +564,23 @@
     - "gtr9|evo-?x[23]|framework\\s*desktop"
   vram_overrides:
     - ["\\b64\\s*g", 64]
+- id: rx9070
+  name: Radeon RX 9070 / 9070 XT 16GB
+  vram: 16
+  min_vram: 16   # below the global MIN_VRAM: 16GB is the family (RDNA4, FP8)
+  fp: fp8
+  bw: 640   # 256-bit GDDR6; AMD official product pages list 640 GB/s for
+            # BOTH the 9070 and the 9070 XT (fetched 2026-12-31)
+  floor_usd: 450   # low like rtx3080_20: real used/closeout stock from $550;
+                   # the gate still vetoes fakes per row
+  note: RDNA4 consumer, gap listed 2026-12-31 with 75 live rows/14d across
+    alibaba/dhgate/opensooq/amazon; RX 9070 GRE 12GB rows fall out via
+    min_vram; "9060" reject kills the 9060XT-8GB keyword stuffers
+  reject: ["laptop", "notebook", "mobile", "9060"]
+  patterns:
+    - "rx\\s*9070"
+    - "radeon\\s*9070"
+    - "\\b9070\\s*xt\\b"
 
 # ---------------- Intel / Huawei / Tenstorrent
 - id: gaudi2
