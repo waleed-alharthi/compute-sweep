@@ -718,6 +718,41 @@ class Store:
                     series[i] = round(price, 2)
         return out
 
+    def family_stats(self, hours: float = 72.0) -> dict[str, dict]:
+        """Per-family price distribution over ALL verified live listings.
+
+        The board's street line is the cheapest verified listing, and one
+        outlier (mispriced lot, mislabel, luck) sets it - Waleed 2027-01-01:
+        "get me realistic median prices from all of the verified listings".
+        Per-card landed USD (a 4-card lot divides by its units), whole rigs
+        excluded, auction snipes excluded, pagecheck-failed excluded. Returns
+        median plus the p25/p75 nearest-rank quartiles and the count behind
+        each number."""
+        cut = time.time() - hours * 3600
+        rows = self.db.execute(
+            "SELECT product, landed_usd, COALESCE(units,1) AS units FROM listings "
+            "WHERE matched=1 AND verdict='yes' AND last_seen>? "
+            "AND landed_usd IS NOT NULL AND COALESCE(whole,0)=0 "
+            "AND COALESCE(page_ok,1)!=0 AND COALESCE(snipe,0)=0 "
+            "AND product IS NOT NULL", (cut,)).fetchall()
+        per: dict[str, list] = {}
+        for r in rows:
+            u = max(r["units"] or 1, 1)
+            per.setdefault(r["product"], []).append(r["landed_usd"] / u)
+        out: dict[str, dict] = {}
+        for p, vals in per.items():
+            v = sorted(vals)
+            n = len(v)
+            def rank(q: float) -> float:
+                i = max(0, min(n - 1, int(round(q * (n - 1)))))
+                return v[i]
+            med = v[n // 2] if n % 2 else (v[n // 2 - 1] + v[n // 2]) / 2
+            out[p] = {
+                "med": round(med, 2), "p25": round(rank(0.25), 2),
+                "p75": round(rank(0.75), 2), "n": n,
+            }
+        return out
+
     def product_trends_monthly(self, months: int = 12) -> dict[str, list]:
         """Monthly minimum street USD per catalog product, oldest first.
 

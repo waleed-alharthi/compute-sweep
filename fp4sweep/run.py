@@ -179,6 +179,7 @@ def export(db):
     catalog = {e["id"]: e for e in load_catalog()}
     trends = store.product_trends(14)
     trends_m = store.product_trends_monthly(12)
+    fstats = store.family_stats()
 
     def _row(r, now=None) -> dict:
         now = now or time.time()
@@ -215,6 +216,10 @@ def export(db):
             "n": sum(1 for a in _cards(active) if a["product"] == p),
             "t7": t[-7:], "d7": _delta7(t),
             "tm": trends_m.get(p, []),
+            "med": (fstats.get(p) or {}).get("med"),
+            "p25": (fstats.get(p) or {}).get("p25"),
+            "p75": (fstats.get(p) or {}).get("p75"),
+            "medn": (fstats.get(p) or {}).get("n"),
         })
     street.sort(key=lambda s: s["per_gb"] or 9e9)
 
