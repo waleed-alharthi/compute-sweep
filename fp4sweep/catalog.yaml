@@ -513,16 +513,33 @@
   patterns:
     - "\\bmi100\\b"
 - id: mi50
-  name: Instinct MI50 / MI60 32GB
+  name: Instinct MI50 32GB
   vram: 32
   fp: fp16
   bw: 1024
   floor_usd: 90
+  note: >-
+    2027-01-01: MI60 split into its own family (Waleed: separate price
+    lines). What stays here is MI50-titled 32GB listings - almost all of
+    them mislabeled MI60s or rare mods, which is why the floor stays low
+    and the gate judges each row on its own
   reject: ["16\\s*g"]
   patterns:
     - "\\bmi50\\b"
-    - "\\bmi60\\b"
     - "radeon\\s*vii.{0,20}32"
+- id: mi60
+  name: Instinct MI60 32GB
+  vram: 32
+  fp: fp16
+  bw: 1024
+  floor_usd: 250
+  note: >-
+    The official 32GB part of the Vega-20 generation (same HBM2 stack as the
+    MI50); split out of the merged MI50/MI60 family on 2027-01-01 so its
+    server-pull price line moves on its own trend
+  reject: ["16\\s*g", "laptop", "notebook", "mobile"]
+  patterns:
+    - "\\bmi60\\b"
 - id: mi50_16
   name: Instinct MI50 16GB
   vram: 16       # every live listing names 16GB HBM2; the 32GB variant stays

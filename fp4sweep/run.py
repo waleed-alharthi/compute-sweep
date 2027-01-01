@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sqlite3
 import sys
 import time
@@ -92,6 +93,24 @@ def _servers(active) -> list:
                      or (r["units"] or 1) >= 4], 12)
 
 
+def _dedup(rows, seen=None):
+    """Same-seller duplicate listings are not extra supply: identical
+    normalized title + price from one source collapses to the first row
+    (active is cheapest-landed-first, so the first is the cheapest).
+    Waleed's ask 2027-01-01: remove duplicates automatically. Cross-source
+    identical titles stay separate - alibaba copy-paste culture makes those
+    genuinely different sellers."""
+    out, seen = [], seen if seen is not None else set()
+    for r in rows:
+        key = (r["source"], re.sub(r"\W+", "", (r["title"] or "").lower())[:80],
+               round(r["usd"] or 0.0, 2))
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(r)
+    return out
+
+
 def _street_rows(active) -> list:
     """Each family's representative row: its cheapest SINGLE card, falling back
     to a lot only when no single unit is live. A 25-card lot's $25,845 is not
@@ -159,6 +178,7 @@ def export(db):
     unknown = store.unknown()
     catalog = {e["id"]: e for e in load_catalog()}
     trends = store.product_trends(14)
+    trends_m = store.product_trends_monthly(12)
 
     def _row(r, now=None) -> dict:
         now = now or time.time()
@@ -194,6 +214,7 @@ def export(db):
             "min_usd": r["landed_usd"], "per_gb": r["landed_per_gb"],
             "n": sum(1 for a in _cards(active) if a["product"] == p),
             "t7": t[-7:], "d7": _delta7(t),
+            "tm": trends_m.get(p, []),
         })
     street.sort(key=lambda s: s["per_gb"] or 9e9)
 
@@ -231,25 +252,32 @@ def export(db):
     # families cards/rigs/both. `active` is cheapest-landed-first, so the
     # capped slices are the cheapest options without a second sort.
     fam: dict[str, dict] = {}
+    fam_seen: dict[str, set] = {}
     for r in active:
         p = r["product"]
         if not p:
             continue
         d = fam.setdefault(p, {"cards": 0, "rigs": 0, "c": [], "r": []})
+        dset = fam_seen.setdefault(p, set())
         row = {
             "t": r["title"][:90], "u": r["url"], "s": r["source"],
             "p": r["usd"], "l": r["landed_usd"], "v": r["vram"],
             "n": r["units"], "age": round((now - (r["last_seen"] or now)) / 3600, 1),
             "c": r["condition"], "cc": r["country"],
         }
+        dkey = (r["source"], re.sub(r"\W+", "", (r["title"] or "").lower())[:80],
+                round(r["usd"] or 0.0, 2))
+        dup = dkey in dset
         if r["whole"]:
             d["rigs"] += 1
-            if len(d["r"]) < 12:
+            if not dup and len(d["r"]) < 12:
                 d["r"].append(row)
+                dset.add(dkey)
         else:
             d["cards"] += 1
-            if len(d["c"]) < 25:
+            if not dup and len(d["c"]) < 25:
                 d["c"].append(row)
+                dset.add(dkey)
 
     payload = {
         "generated": now,
@@ -267,8 +295,8 @@ def export(db):
         },
         "news": [_row(r, now) for r in news[:20]],
         "drops": [dict(_row(r, now), drop_pct=pct) for r, pct in drops[:10]],
-        "best": [_row(r, now) for r in _diverse(_cards(active), 40)],
-        "servers": [_row(r, now) for r in _servers(active)],
+        "best": [_row(r, now) for r in _diverse(_dedup(_cards(active)), 40)],
+        "servers": [_row(r, now) for r in _dedup(_servers(active))],
         "street": street,
         "fam": fam,
         "snipes": snipes[:12],

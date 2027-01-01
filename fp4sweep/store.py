@@ -718,6 +718,82 @@ class Store:
                     series[i] = round(price, 2)
         return out
 
+    def product_trends_monthly(self, months: int = 12) -> dict[str, list]:
+        """Monthly minimum street USD per catalog product, oldest first.
+
+        Same price-event reconstruction as product_trends, bucketed by
+        calendar month over the last `months` months. A month's value is the
+        lower of the price in effect at its middle and at its end - the
+        two cheapest points a month can honestly offer without walking
+        every day. Waleed's ask 2027-01-01: trends monthly, retention
+        forever (nothing here deletes; the DB keeps every listing and
+        price event for as long as the sweep runs).
+        """
+        import calendar
+        # month ends: last instant of each of the last `months` calendar months
+        ends = []
+        t = time.localtime(time.time())
+        y, m = t.tm_year, t.tm_mon
+        for _ in range(months):
+            last = calendar.monthrange(y, m)[1]
+            ends.append(time.mktime((y, m, last, 23, 59, 59, 0, 0, -1)))
+            m -= 1
+            if m == 0:
+                m, y = 12, y - 1
+        ends.reverse()  # oldest first
+        starts = []
+        for e in ends:
+            lt = time.localtime(e)
+            starts.append(time.mktime((lt.tm_year, lt.tm_mon, 1, 0, 0, 0, 0, 0, -1)))
+        rows = self.db.execute(
+            "SELECT key, product, usd, prev_usd, first_seen, last_seen, "
+            "COALESCE(units,1) AS per_unit FROM listings "
+            "WHERE matched=1 AND product IS NOT NULL "
+            "AND last_seen>? AND usd IS NOT NULL "
+            "AND verdict='yes' AND COALESCE(page_ok,1)!=0 "
+            "AND COALESCE(whole,0)=0 AND COALESCE(snipe,0)=0",
+            (starts[0] - 86400.0,)).fetchall()
+        if not rows:
+            return {}
+        events: dict[str, list[tuple]] = {}
+        for r in self.db.execute(
+                "SELECT key, ts, usd, prev_usd FROM price_events "
+                "WHERE key IN (%s) ORDER BY ts"
+                % ",".join("?" * len(rows)), [r["key"] for r in rows]):
+            events.setdefault(r["key"], []).append(
+                (r["ts"], r["usd"], r["prev_usd"]))
+        out: dict[str, list] = {}
+        n = len(ends)
+        for r in rows:
+            chain = events.get(r["key"]) or []
+            lot = max(r["per_unit"] or 1, 1)
+            for i, d_end in enumerate(ends):
+                if r["first_seen"] > d_end or r["last_seen"] < starts[i]:
+                    continue
+                d_mid = (starts[i] + d_end) / 2
+                best = None
+                for probe in (d_mid, d_end):
+                    price = r["usd"] / lot
+                    seen_event = False
+                    for ts, usd, pv in chain:
+                        if ts <= probe:
+                            price = usd / lot
+                            seen_event = True
+                        else:
+                            break
+                    if not seen_event and chain and chain[0][2]:
+                        price = chain[0][2] / lot
+                    if price is None:
+                        continue
+                    if best is None or price < best:
+                        best = price
+                if best is None:
+                    continue
+                series = out.setdefault(r["product"], [None] * n)
+                if series[i] is None or best < series[i]:
+                    series[i] = round(best, 2)
+        return out
+
 
 # ---- FX ----
 
