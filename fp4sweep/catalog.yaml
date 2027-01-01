@@ -243,6 +243,33 @@
     - "pro\\s*\\d{4}|blackwell|gddr7"
   patterns:
     - "\\ba4500\\b"
+- id: a4000
+  name: RTX A4000 16GB
+  vram: 16
+  min_vram: 16   # below the global MIN_VRAM: the 16GB card IS the family
+  fp: fp16       # Ampere: no FP8 tensor cores
+  bw: 448        # NVIDIA datasheet: 16GB GDDR6 ECC, 256-bit, 448 GB/s
+  floor_usd: 400
+  note: >-
+    Ampere single-slot workstation card; gap listed 2027-01-01 with 83
+    historical rows (10+/14d at $471-2332); specs from the NVIDIA A4000
+    datasheet fetched the same day. Rejects the A2000/A4500/A5000/A6000
+    lineup stuffers plus the Radeon/MXM/rackmount/bracket noise in the lane
+  reject:
+    - laptop
+    - notebook
+    - mobile
+    - "\\ba2000\\b|\\ba4500\\b|\\ba5000\\b|\\ba5500\\b|\\ba6000\\b|\\b4090\\b|\\b3090\\b"
+    - "radeon|mxm|rackmount|backplane|bracket|cable|switch"
+    # the A4000 is 16GB only: any other size claim is a fake or a stuffer,
+    # and the gate TRUSTS the title's own size reading over the catalog
+    # (set_verdict), so a "24GB A4000" must die at match time, not at gate
+    - "\\b(8|24|32|48|64)\\s*g"
+    # "RTX A4000 SFF Ada Generation 20GB" chimera titles: rtx4000sffada
+    # rejects a4000, so they belong to neither family - unmatched is correct
+    - "\\bsff\\b|\\bada\\b"
+  patterns:
+    - "\\ba4000\\b"
 - id: rtx4000sffada
   name: RTX 4000 SFF Ada
   vram: 20
