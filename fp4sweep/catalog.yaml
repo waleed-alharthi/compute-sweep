@@ -523,6 +523,19 @@
     - "\\bmi50\\b"
     - "\\bmi60\\b"
     - "radeon\\s*vii.{0,20}32"
+- id: mi50_16
+  name: Instinct MI50 16GB
+  vram: 16       # every live listing names 16GB HBM2; the 32GB variant stays
+                 # with the mi50 family above (which rejects 16g)
+  min_vram: 16
+  fp: fp16       # same architecture as the mi50 family entry
+  # bw blank: MI50 16GB bandwidth could not be verified against a fetched
+  # source this session (AMD product pages for the card are gone); the 1024
+  # GB/s figure belongs to the 32GB MI50/MI60 entry and is not copied over
+  floor_usd: 90
+  reject: ["32\\s*g", "laptop", "notebook", "mobile"]
+  patterns:
+    - "\\bmi50\\b"
 - id: w7900
   name: Radeon PRO W7900
   vram: 48
@@ -608,6 +621,141 @@
     - "rx\\s*9070"
     - "radeon\\s*9070"
     - "\\b9070\\s*xt\\b"
+# --- 2027-01-01 comprehensiveness pass: Chinese accelerators + pro/AMD gaps
+- id: mtts4000
+  name: MTT S4000 48GB
+  vram: 48
+  fp: fp16       # official precision list FP64/FP32/TF32/FP16/BF16/INT8, no FP8
+  bw: 768        # mthreads.com product page (fetched 2027-01-01)
+  floor_usd: 500
+  note: Moore Threads pre-FP8 flagship; alibaba rows price at $13k highballs,
+    floor kept low, gate vetoes fakes
+  reject: ["laptop", "notebook", "mobile"]
+  patterns:
+    - "mtt\\s*s\\s*4000"
+- id: mtts3000
+  name: MTT S3000 32GB
+  vram: 32
+  fp: fp32       # official page lists FP32 15.5 TFLOPS only
+  bw: 448        # mthreads.com product page: 32GB GDDR6 256-bit
+  floor_usd: 400
+  note: cloud-gaming-era card; weak for LLMs but tracked for price watch
+  reject: ["laptop", "notebook", "mobile"]
+  patterns:
+    - "mtt\\s*s\\s*3000"
+- id: mtts80
+  name: MTT S80 16GB
+  vram: 16
+  min_vram: 16
+  fp: fp32       # official page lists FP32 14.7 TFLOPS only
+  bw: 448        # mthreads.com + Tom's Hardware/PC Watch benchmark: 256-bit 14 Gbps
+  floor_usd: 100
+  note: 2022 consumer card; dhgate listings spell it "Moor-ethreads" (evasion)
+  reject: ["laptop", "notebook", "mobile"]
+  patterns:
+    - "mtt\\s*s\\s*80\\b"
+- id: mlu370
+  name: Cambricon MLU370 24GB
+  vram: 24
+  fp: fp16       # MLUarch03 FP16 96 TFLOPS on the X8 (mirrorfrog); S4 is the
+                 # 75W 24GB LPDDR5 cut of the same chip (cambricon.com official)
+  bw: 307        # aicomputecard.com: 24GB LPDDR5 0.3072 TB/s
+  floor_usd: 200
+  note: Cambricon BANG stack, China-only software
+  reject: ["laptop", "notebook", "mobile"]
+  patterns:
+    - "mlu\\s*370"
+- id: hygonz100l
+  name: Hygon DCU Z100L 32GB
+  vram: 32
+  fp: fp32       # mirrorfrog lists FP32 ~12 TFLOPS / FP64 10.8 on the Z100;
+                 # no published FP16 figure, so no better tier is claimed
+  bw: 1024       # mirrorfrog: Z100L disclosed 1024 GB/s HBM2; the Z100 proper
+                 # is NOT disclosed (estimated higher) and stays out of this family
+  floor_usd: 200
+  note: CDNA/AMD-derived, ROCm/DTK stack = best ecosystem compatibility of any
+    Chinese accelerator; yahoojp auctions list Z100L at ~$525 (unverified)
+  reject: ["laptop", "notebook", "mobile"]
+  patterns:
+    - "\\bz100\\s*l\\b"
+    - "hygon.{0,20}z100"
+- id: k200
+  name: Kunlunxin K200 16GB
+  vram: 16
+  min_vram: 16
+  fp: fp32       # chargerlab teardown + flopper: 256 TOPS INT8, 16 TFLOPS FP32
+  bw: 512        # chargerlab teardown: 16GB HBM 512 GB/s (1st-gen XPU-K, 14nm)
+  floor_usd: 80
+  note: Baidu 1st-gen inference card, old but real HBM; aliexpress ~$260
+  reject: ["laptop", "notebook", "mobile", "k210"]
+  patterns:
+    - "kunlunxin.{0,15}k200"
+    - "k200.{0,15}(kunlun|xpu|baidu)"
+- id: rtxa5500
+  name: RTX A5500 24GB
+  vram: 24
+  fp: fp16       # Ampere pro generation, same tier as the a5000 family
+  bw: 768        # NVIDIA RTX A5500 datasheet (fetched 2027-01-01): 24GB GDDR6
+                 # 384-bit 768 GB/s - the A5500 is 24GB, the 48GB card is the A6000
+  floor_usd: 600
+  reject: ["laptop", "notebook", "mobile", "\\ba5000\\b|\\ba6000\\b|\\ba4500\\b"]
+  patterns:
+    - "\\ba5500\\b"
+- id: rtx2000ada
+  name: RTX 2000 Ada 16GB
+  vram: 16       # nvidia.com/en-us/products/workstations/rtx-2000/ (fetched):
+                 # "16GB of GPU Memory With 16GB GDDR6"
+  min_vram: 16
+  fp: fp8        # Ada generation
+  # bw left blank: the NVIDIA page is a JS shell and TechPowerUp is CAPTCHA-walled
+  # from kaiju, so 288 GB/s could not be verified against a fetched source
+  floor_usd: 300
+  reject: ["laptop", "notebook", "mobile", "pro\\s*2000", "blackwell", "gddr7",
+           "\\ba2000\\b"]   # stuffed "RTX A2000 ... 16G GDDR6X" titles hit the
+                            # "ada.{0,15}2000" pattern and must not file here
+  patterns:
+    - "2000\\s*ada"
+    - "ada.{0,15}2000"
+- id: rtx5880ada
+  name: RTX 5880 Ada 48GB
+  vram: 48       # nvidia.com/en-us/products/workstations/rtx-5880/ (fetched):
+                 # "48GB of GPU Memory With 48GB GDDR6"
+  fp: fp8        # Ada generation
+  # bw blank: same verification wall as rtx2000ada
+  floor_usd: 1500
+  reject: ["laptop", "notebook", "mobile", "blackwell", "gddr7"]
+  patterns:
+    - "\\b5880\\b"
+- id: rx7800xt
+  name: RX 7800 XT 16GB
+  vram: 16
+  min_vram: 16
+  fp: fp16       # RDNA3, no FP8 - same tier as the rx7900xtx family
+  bw: 624        # amd.com product page (fetched): 16GB GDDR6 256-bit 624 GB/s
+  floor_usd: 250
+  reject: ["laptop", "notebook", "mobile", "xtx"]
+  patterns:
+    - "7800\\s*xt\\b"
+- id: rx6800xt
+  name: RX 6800 XT 16GB
+  vram: 16
+  min_vram: 16
+  fp: fp16       # RDNA2
+  bw: 512        # amd.com product page (fetched): 16GB GDDR6 256-bit 512 GB/s
+  floor_usd: 200
+  reject: ["laptop", "notebook", "mobile"]
+  patterns:
+    - "6800\\s*xt\\b"
+- id: rx6900xt
+  name: RX 6900 XT 16GB
+  vram: 16
+  min_vram: 16
+  fp: fp16       # RDNA2
+  bw: 512        # amd.com product page (fetched): 16GB GDDR6 256-bit 512 GB/s
+  floor_usd: 250
+  reject: ["laptop", "notebook", "mobile"]
+  patterns:
+    - "6900\\s*xt\\b"
 
 # ---------------- Intel / Huawei / Tenstorrent
 - id: gaudi2
