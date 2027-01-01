@@ -9,10 +9,13 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sqlite3
 import sys
 import time
+
+import yaml
 
 from . import adapters
 from .config import AUCTION_SNIPE_H, EXPORT_PATH, SNIPE_DISC_PCT
@@ -283,6 +286,17 @@ def export(db):
             if not dup and len(d["c"]) < 25:
                 d["c"].append(row)
                 dset.add(dkey)
+
+    # brand-new-item sources + quote contacts per family (new_sources.yaml;
+    # every url curl-verified 2027-01-01 unless its note says bot-walled)
+    nsrc = {}
+    nsrc_path = os.path.join(os.path.dirname(__file__), "new_sources.yaml")
+    if os.path.exists(nsrc_path):
+        nsrc = yaml.safe_load(open(nsrc_path).read()) or {}
+    for fp_, d in fam.items():
+        e = nsrc.get(fp_) or {}
+        d["nw"] = e.get("new") or []
+        d["qt"] = e.get("quotes") or []
 
     payload = {
         "generated": now,

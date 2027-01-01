@@ -1,0 +1,135 @@
+# Brand-new-item sources and quote contacts per family, keyed by the family
+# name exactly as it appears in the export. Waleed 2027-01-01: "include links
+# to brand new items including partners and resellers and even directly from
+# the manufacturer ... and things that you can research to add to the list
+# with contacts on who I can speak to to get a proper quotation ... after you
+# check quotations and availability from other resources on the internet".
+#
+# Verification rule: every url below was fetched 2027-01-01 (HTTP 200 and the
+# product named in the body) unless the note says the site bot-walls curl and
+# the url was confirmed from that site's own search-result title instead.
+# Families absent from this file simply show "no verified new-item sources
+# yet" on the wall; add entries as sources get verified.
+
+RTX 5090:
+  new:
+    - vendor: NVIDIA
+      kind: manufacturer
+      u: https://www.nvidia.com/en-us/geforce/graphics-cards/50-series/rtx-5090/
+      note: "page 200, names RTX 5090 32GB, checked 2027-01-01"
+    - vendor: Newegg (ASUS ROG Astral)
+      kind: reseller
+      u: https://www.newegg.com/asus-rog-astral-rog-astral-rtx5090-o32g-gaming-geforce-rtx-5090-32gb-graphics-card-triple-fans/p/N82E16814126751
+      note: "newegg bot-walls curl (403); url+title confirmed from newegg.com search result 2027-01-01"
+    - vendor: Newegg (GIGABYTE Gaming OC)
+      kind: reseller
+      u: https://www.newegg.com/gigabyte-gv-n5090gaming-oc-32gd-geforce-rtx-5090-32gb-graphics-card-triple-fans/p/N82E16814932761
+      note: "newegg bot-walls curl (403); url+title confirmed from newegg.com search result 2027-01-01"
+  quotes: []
+
+RTX 5080 16GB:
+  new:
+    - vendor: NVIDIA
+      kind: manufacturer
+      u: https://www.nvidia.com/en-us/geforce/graphics-cards/50-series/rtx-5080/
+      note: "page 200, names RTX 5080, checked 2027-01-01"
+  quotes: []
+
+RTX 4090:
+  new:
+    - vendor: NVIDIA
+      kind: manufacturer
+      u: https://www.nvidia.com/en-us/geforce/graphics-cards/40-series/rtx-4090/
+      note: "page 200, names RTX 4090, checked 2027-01-01 (EOL line, stock is channel stock)"
+  quotes: []
+
+RTX PRO 6000 Blackwell:
+  new:
+    - vendor: NVIDIA
+      kind: manufacturer
+      u: https://www.nvidia.com/en-us/products/workstations/professional-desktop-gpus/rtx-pro-6000/
+      note: "workstation edition page 200, checked 2027-01-01"
+    - vendor: NVIDIA
+      kind: manufacturer
+      u: https://www.nvidia.com/en-us/data-center/rtx-pro-6000-blackwell-server-edition/
+      note: "server edition page 200, checked 2027-01-01"
+  quotes:
+    - who: NVIDIA sales desk
+      how: enterprise quotation, channel partner locator on same page
+      u: https://www.nvidia.com/en-us/contact/sales/
+
+NVIDIA H100 80GB:
+  new:
+    - vendor: NVIDIA
+      kind: manufacturer
+      u: https://www.nvidia.com/en-us/data-center/h100/
+      note: "page 200, names H100, checked 2027-01-01; channel-only sale"
+  quotes:
+    - who: NVIDIA sales desk
+      how: enterprise quotation
+      u: https://www.nvidia.com/en-us/contact/sales/
+    - who: ServerMonsters
+      how: distributor quote desk, H100/H200/B200 racks
+      u: https://www.servermonsters.com/contact/
+
+NVIDIA H200 141GB:
+  new:
+    - vendor: NVIDIA
+      kind: manufacturer
+      u: https://www.nvidia.com/en-us/data-center/h200/
+      note: "page 200, names H200, checked 2027-01-01; channel-only sale"
+  quotes:
+    - who: NVIDIA sales desk
+      how: enterprise quotation
+      u: https://www.nvidia.com/en-us/contact/sales/
+    - who: ServerMonsters
+      how: distributor quote desk, H100/H200/B200 racks
+      u: https://www.servermonsters.com/contact/
+
+NVIDIA B200 192GB:
+  new:
+    - vendor: NVIDIA
+      kind: manufacturer
+      u: https://www.nvidia.com/en-us/data-center/b200/
+      note: "page 200, names B200, checked 2027-01-01; channel-only sale"
+  quotes:
+    - who: NVIDIA sales desk
+      how: enterprise quotation
+      u: https://www.nvidia.com/en-us/contact/sales/
+    - who: ServerMonsters
+      how: distributor quote desk, H100/H200/B200 racks
+      u: https://www.servermonsters.com/contact/
+
+Instinct MI300X:
+  new:
+    - vendor: AMD
+      kind: manufacturer
+      u: https://www.amd.com/en/products/accelerators/instinct/mi300/mi300x.html
+      note: "page 200, names MI300X, checked 2027-01-01; channel-only sale"
+  quotes:
+    - who: ServerMonsters
+      how: distributor quote desk, Instinct racks
+      u: https://www.servermonsters.com/contact/
+
+Instinct MI300A 128GB:
+  new:
+    - vendor: AMD
+      kind: manufacturer
+      u: https://www.amd.com/en/products/accelerators/instinct/mi300/mi300a.html
+      note: "page 200, names MI300A, checked 2027-01-01"
+  quotes:
+    - who: ServerMonsters
+      how: distributor quote desk, Instinct racks
+      u: https://www.servermonsters.com/contact/
+
+Radeon AI PRO R9700 32GB:
+  new:
+    - vendor: AMD
+      kind: manufacturer
+      u: https://www.amd.com/en/products/graphics/workstations/radeon-ai-pro/ai-9000-series/amd-radeon-ai-pro-r9700.html
+      note: "page 200, names R9700 32GB, checked 2027-01-01"
+    - vendor: AMD partner resources
+      kind: partner
+      u: https://www.amd.com/en/partner/browse-by-product/radeon-pro-resources.html
+      note: "partner page 200, checked 2027-01-01; AIB/partner routing for R9700"
+  quotes: []

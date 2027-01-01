@@ -57,7 +57,7 @@ class MatcherTest(unittest.TestCase):
         ("AMD Radeon PRO W7800 48GB", "w7800", 48),
         ("Used Pro W6800 for AMD Radeon 32GB GDDR6 256bit", "w6800", 32),
         ("GIGABYTE Radeon AI PRO R9700 AI TOP 32G Graphics Card", "r9700", 32),
-        ("ASRock AMD Radeon AI PRO R9600D Passive 32GB", "r9700", 32),
+        ("ASRock AMD Radeon AI PRO R9600D Passive 32GB", "r9600d", 32),
         ("MAXSUN Intel Arc Pro B70 32G Turbo GDDR6", "arcb70", 32),
         ("Intel Arc Pro B60 24GB", "arcb60", 24),
         # tenstorrent's own store names

@@ -182,13 +182,20 @@
   loose:
     - "\\brtx\\s*6000\\b"   # sellers drop "Ada" ("RTX 6000 Gddr6 ADA", "RTX 6000 W11P")
 - id: l40s
-  name: L40S / L40
+  name: NVIDIA L40S 48GB
   vram: 48
   fp: fp8
   bw: 864
   floor_usd: 4000
   patterns:
-    - "\\bl40s?\\b"
+    - "\\bl40s\\b"
+- id: l40
+  name: NVIDIA L40 48GB
+  vram: 48
+  fp: fp8
+  floor_usd: 1500
+  patterns:
+    - "\\bl40\\b"
 - id: l20
   name: NVIDIA L20 48GB
   vram: 48
@@ -298,19 +305,24 @@
     - "\\bl4\\s*24\\s*g"
     - "tesla\\s*l4\\b"
 - id: h100
-  name: H100 / H200
+  name: NVIDIA H100 80GB
   vram: 80
   fp: fp8
   bw: 2000
   floor_usd: 14000
   patterns:
     - "\\bh100\\b"
-    - "\\bh200\\b"
   loose:
-    - "\\bh800\\b"          # China-market H100 variant, same tier
-  vram_overrides:
-    - ["h200", 141]
-    - ["94\\s*g", 94]
+    - "\\bh800\\b"
+  note: "H800 = China-market H100, same silicon"
+- id: h200
+  name: NVIDIA H200 141GB
+  vram: 141
+  fp: fp8
+  floor_usd: 12000
+  patterns:
+    - "\\bh200\\b"
+  note: "HBM3e 141GB; bandwidth unverified so left blank"
 - id: a100
   name: A100
   vram: 80
@@ -348,13 +360,19 @@
   patterns:
     - "rtx\\s*a5000"
 - id: a10
-  name: A10 / A30
+  name: NVIDIA A10 24GB
   vram: 24
   fp: fp16
   bw: 600
   floor_usd: 700
   patterns:
     - "\\ba10\\b(?!0)"
+- id: a30
+  name: NVIDIA A30 24GB
+  vram: 24
+  fp: fp16
+  floor_usd: 400
+  patterns:
     - "\\ba30\\b"
 - id: rtx3090_48
   name: RTX 3090 48GB (mod)
@@ -395,32 +413,44 @@
     - "3080[^,+/|]{0,20}?\\b20\\s*g"
     - "\\b20\\s*g[^,+/|]{0,20}?3080"
 - id: rtx3090
-  name: RTX 3090 / 3090 Ti
+  name: RTX 3090 24GB
   vram: 24
   fp: fp16
   bw: 936
   floor_usd: 550
-  reject: ["laptop", "notebook", "mobile"]
   patterns:
-    - "rtx\\s*3090"
-    - "geforce\\s*3090"
-- id: rtx8000
-  name: Quadro RTX 8000 / 6000
+    - "rtx\\s*3090\\b(?!\\s*ti)"
+    - "geforce\\s*3090\\b(?!\\s*ti)"
+- id: rtx3090ti
+  name: RTX 3090 Ti 24GB
+  vram: 24
+  fp: fp16
+  floor_usd: 350
+  patterns:
+    - "3090\\s*ti\\b"
+    - "geforce\\s*3090\\s*ti"
+- id: quadro_rtx8000
+  name: Quadro RTX 8000 48GB
   vram: 48
   fp: fp16
-  bw: 672
   floor_usd: 1300
   patterns:
     - "quadro\\s*rtx\\s*8000"
-    - "rtx\\s*8000"
+    - "\\brtx\\s*8000\\b"
+- id: quadro_rtx6000
+  name: Quadro RTX 6000 24GB
+  vram: 24
+  fp: fp16
+  floor_usd: 400
+  patterns:
     - "quadro\\s*rtx\\s*6000"
-    - "titan\\s*rtx"   # same Turing TU102 silicon as the Quadro 6000
-  vram_overrides:
-    - ["6000", 24]
-    - ["titan", 24]
-  floor_overrides:
-    - ["6000", 800]   # the 24GB Turing variant trades under the 48GB's floor
-    - ["titan", 800]
+- id: titan_rtx
+  name: TITAN RTX 24GB
+  vram: 24
+  fp: fp16
+  floor_usd: 350
+  patterns:
+    - "titan\\s*rtx"
 - id: v100s
   name: Tesla V100S 32GB
   vram: 32
@@ -493,17 +523,28 @@
   bw: 5300
   floor_usd: 9000
   patterns:
-    - "mi300x?"
+    - "\\bmi300x\\b"
+- id: mi300a
+  name: Instinct MI300A 128GB
+  vram: 128
+  fp: fp8
+  floor_usd: 6000
+  patterns:
+    - "\\bmi300a\\b"
 - id: mi250
-  name: Instinct MI250 / MI210
-  vram: 64
+  name: Instinct MI250 128GB
+  vram: 128
   fp: fp16
-  bw: 1600
   floor_usd: 1500
   patterns:
-    - "\\bmi2[15]0x?\\b"
-  vram_overrides:
-    - ["mi250", 128]
+    - "\\bmi250x?\\b"
+- id: mi210
+  name: Instinct MI210 64GB
+  vram: 64
+  fp: fp16
+  floor_usd: 700
+  patterns:
+    - "\\bmi210\\b"
 - id: mi100
   name: Instinct MI100
   vram: 32
@@ -580,15 +621,25 @@
   patterns:
     - "w6800"
 - id: r9700
-  name: Radeon AI PRO R9700 / R9600D
+  name: Radeon AI PRO R9700 32GB
   vram: 32
   fp: fp8
-  bw: 640   # both 32 GB GDDR6 256-bit 640 GB/s, FP8 matrix (amd.com)
   floor_usd: 900
   patterns:
     - "\\br9700\\b"
+    - "ai\\s*pro\\s*r9700"
+- id: r9600d
+  name: Radeon AI PRO R9600D
+  vram: 0
+  fp: fp8
+  floor_usd: 300
+  patterns:
     - "\\br9600d\\b"
-    - "ai\\s*pro\\s*r9[67]00"
+    - "ai\\s*pro\\s*r9600d"
+  vram_overrides:
+    - ["32\\s*g", 32]
+    - ["24\\s*g", 24]
+    - ["16\\s*g", 16]
 - id: rx7900xtx
   name: RX 7900 XTX
   vram: 24
@@ -622,23 +673,22 @@
   vram_overrides:
     - ["\\b64\\s*g", 64]
 - id: rx9070
-  name: Radeon RX 9070 / 9070 XT 16GB
+  name: Radeon RX 9070 16GB
   vram: 16
-  min_vram: 16   # below the global MIN_VRAM: 16GB is the family (RDNA4, FP8)
   fp: fp8
-  bw: 640   # 256-bit GDDR6; AMD official product pages list 640 GB/s for
-            # BOTH the 9070 and the 9070 XT (fetched 2026-12-31)
-  floor_usd: 450   # low like rtx3080_20: real used/closeout stock from $550;
-                   # the gate still vetoes fakes per row
-  note: RDNA4 consumer, gap listed 2026-12-31 with 75 live rows/14d across
-    alibaba/dhgate/opensooq/amazon; RX 9070 GRE 12GB rows fall out via
-    min_vram; "9060" reject kills the 9060XT-8GB keyword stuffers
-  reject: ["laptop", "notebook", "mobile", "9060"]
+  floor_usd: 450
   patterns:
-    - "rx\\s*9070"
-    - "radeon\\s*9070"
-    - "\\b9070\\s*xt\\b"
-# --- 2027-01-01 comprehensiveness pass: Chinese accelerators + pro/AMD gaps
+    - "rx\\s*9070(?!\\s*xt)"
+    - "radeon\\s*9070(?!\\s*xt)"
+- id: rx9070xt
+  name: Radeon RX 9070 XT 16GB
+  vram: 16
+  fp: fp8
+  floor_usd: 450
+  patterns:
+    - "9070\\s*xt"
+    - "rx\\s*9070\\s*xt"
+    - "radeon\\s*9070\\s*xt"
 - id: mtts4000
   name: MTT S4000 48GB
   vram: 48
@@ -953,3 +1003,172 @@
     - ["\\b64\\s*g", 64]
     - ["\\b48\\s*g", 48]
     - ["\\b36\\s*g|\\b32\\s*g|\\b24\\s*g|\\b18\\s*g|\\b16\\s*g", 16]
+
+# ---- added 2027-01-01: enterprise/consumer gaps (zero listings ok) ----
+- id: rtx5080
+  name: RTX 5080 16GB
+  vram: 16
+  fp: fp4
+  floor_usd: 400
+  patterns:
+    - "\\b5080\\b"
+- id: rtx5070ti
+  name: RTX 5070 Ti 16GB
+  vram: 16
+  fp: fp4
+  floor_usd: 300
+  patterns:
+    - "5070\\s*ti\\b"
+- id: rtx5070
+  name: RTX 5070 12GB
+  vram: 12
+  fp: fp4
+  floor_usd: 200
+  patterns:
+    - "\\b5070\\b(?!\\s*ti)"
+- id: rtx4080
+  name: RTX 4080 16GB
+  vram: 16
+  fp: fp8
+  floor_usd: 250
+  patterns:
+    - "\\brtx\\s*4080(?!\\s*(?:super|ti|s\\b))"
+    - "\\bgeforce\\s*4080(?!\\s*(?:super|ti|s\\b))"
+- id: rtx4080s
+  name: RTX 4080 Super 16GB
+  vram: 16
+  fp: fp8
+  floor_usd: 250
+  patterns:
+    - "4080\\s*super(?!\\s*32)"
+    - "\\b4080\\s*s\\b(?!.*32)"
+  note: "32GB CN-mod titles stay in the mod family"
+- id: rx7900xt
+  name: RX 7900 XT 20GB
+  vram: 20
+  fp: fp16
+  bw: 800
+  floor_usd: 250
+  patterns:
+    - "7900\\s*xt(?!\\s*x)"
+  note: "20GB 800GB/s per Wikipedia AMD GPU list 2027-01-01"
+- id: t4
+  name: Tesla T4 16GB
+  vram: 16
+  fp: fp16
+  floor_usd: 120
+  patterns:
+    - "\\bt4\\b"
+- id: p100
+  name: Tesla P100 16GB
+  vram: 16
+  fp: fp32
+  floor_usd: 80
+  reject: ["tenstorrent"]
+  patterns:
+    - "\\bp100\\b"
+  note: "reject mirrors tenstorrent's: a Tesla P100 is not a Tenstorrent card"
+- id: max1100
+  name: Intel Data Center GPU Max 1100
+  vram: 0
+  fp: fp16
+  floor_usd: 400
+  patterns:
+    - "max\\s*1100"
+  vram_overrides:
+    - ["48\\s*g", 48]
+    - ["50\\s*g", 50]
+- id: max1550
+  name: Intel Data Center GPU Max 1550
+  vram: 0
+  fp: fp16
+  floor_usd: 400
+  patterns:
+    - "max\\s*1550"
+  vram_overrides:
+    - ["48\\s*g", 48]
+    - ["50\\s*g", 50]
+- id: flex170
+  name: Intel Data Center GPU Flex 170 16GB
+  vram: 16
+  fp: fp16
+  floor_usd: 150
+  patterns:
+    - "flex\\s*170"
+- id: flex140
+  name: Intel Data Center GPU Flex 140 12GB
+  vram: 12
+  fp: fp16
+  floor_usd: 120
+  patterns:
+    - "flex\\s*140"
+- id: b200
+  name: NVIDIA B200 192GB
+  vram: 192
+  fp: fp4
+  floor_usd: 15000
+  reject: ["printer", "toner"]
+  patterns:
+    - "\\bb200\\b"
+  note: "NVFP4-capable per nvidia.com B200 page 2027-01-01; bandwidth blank until verified"
+- id: gb200
+  name: NVIDIA GB200 Grace Blackwell
+  vram: 0
+  fp: fp4
+  floor_usd: 25000
+  patterns:
+    - "\\bgb200\\b"
+  vram_overrides:
+    - ["192\\s*g", 192]
+    - ["384\\s*g", 384]
+    - ["768\\s*g", 768]
+- id: h20
+  name: NVIDIA H20 96GB (CN)
+  vram: 96
+  fp: fp8
+  floor_usd: 2500
+  patterns:
+    - "\\bh20\\b(?!0)"
+- id: mi355x
+  name: Instinct MI355X 288GB
+  vram: 288
+  fp: fp8
+  floor_usd: 12000
+  patterns:
+    - "\\bmi355x?\\b"
+- id: atlas300t
+  name: Huawei Atlas 300T (Ascend)
+  vram: 0
+  fp: fp16
+  floor_usd: 400
+  patterns:
+    - "atlas\\s*300t"
+  vram_overrides:
+    - ["64\\s*g", 64]
+    - ["96\\s*g", 96]
+    - ["128\\s*g", 128]
+- id: atlas300v
+  name: Huawei Atlas 300V
+  vram: 0
+  fp: fp16
+  floor_usd: 250
+  patterns:
+    - "atlas\\s*300v"
+  vram_overrides:
+    - ["48\\s*g", 48]
+    - ["50\\s*g", 50]
+    - ["96\\s*g", 96]
+- id: macpro
+  name: Mac Pro (M2 Ultra)
+  vram: 0
+  fp: fp16
+  floor_usd: 800
+  patterns:
+    - "mac\\s*pro\\b"
+  vram_overrides:
+    - ["32\\s*g", 32]
+    - ["64\\s*g", 64]
+    - ["96\\s*g", 96]
+    - ["128\\s*g", 128]
+    - ["192\\s*g", 192]
+    - ["512\\s*g", 512]
