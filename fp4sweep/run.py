@@ -261,6 +261,7 @@ def export(db):
     # capped slices are the cheapest options without a second sort.
     fam: dict[str, dict] = {}
     fam_seen: dict[str, set] = {}
+    lst: dict[str, list] = {}
     for r in active:
         p = r["product"]
         if not p:
@@ -278,14 +279,16 @@ def export(db):
         dup = dkey in dset
         if r["whole"]:
             d["rigs"] += 1
-            if not dup and len(d["r"]) < 12:
-                d["r"].append(row)
-                dset.add(dkey)
         else:
             d["cards"] += 1
-            if not dup and len(d["c"]) < 25:
-                d["c"].append(row)
-                dset.add(dkey)
+        # the wall's source filter (Waleed 2027-01-01) needs every verified
+        # live listing, not a capped slice: min/median/counts/tag chips and
+        # the drill-in all recompute client-side over the enabled sources
+        if not dup:
+            dset.add(dkey)
+            lst.setdefault(p, []).append(dict(row, w=bool(r["whole"])))
+    for p, rows in lst.items():
+        rows.sort(key=lambda x: (x["l"] or x["p"] or 1e18) / max(x["n"] or 1, 1))
 
     # brand-new-item sources + quote contacts per family (new_sources.yaml;
     # every url curl-verified 2027-01-01 unless its note says bot-walled)
@@ -318,6 +321,7 @@ def export(db):
         "servers": [_row(r, now) for r in _dedup(_servers(active))],
         "street": street,
         "fam": fam,
+        "lst": lst,
         "snipes": snipes[:12],
         "unknown": [{"title": r["title"][:80], "src": r["source"],
                      "usd": r["usd"], "url": r["url"]} for r in unknown[:20]],
