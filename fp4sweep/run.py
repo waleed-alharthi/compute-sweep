@@ -225,6 +225,32 @@ def export(db):
         })
     snipes.sort(key=lambda s: s["left_h"])
 
+    # Per-family drill-in (Waleed's ask, 2027-01-01): the verified live
+    # listings behind each family, split into single cards and whole rigs so
+    # the wall app can show "what options does this family have" and tag
+    # families cards/rigs/both. `active` is cheapest-landed-first, so the
+    # capped slices are the cheapest options without a second sort.
+    fam: dict[str, dict] = {}
+    for r in active:
+        p = r["product"]
+        if not p:
+            continue
+        d = fam.setdefault(p, {"cards": 0, "rigs": 0, "c": [], "r": []})
+        row = {
+            "t": r["title"][:90], "u": r["url"], "s": r["source"],
+            "p": r["usd"], "l": r["landed_usd"], "v": r["vram"],
+            "n": r["units"], "age": round((now - (r["last_seen"] or now)) / 3600, 1),
+            "c": r["condition"], "cc": r["country"],
+        }
+        if r["whole"]:
+            d["rigs"] += 1
+            if len(d["r"]) < 12:
+                d["r"].append(row)
+        else:
+            d["cards"] += 1
+            if len(d["c"]) < 25:
+                d["c"].append(row)
+
     payload = {
         "generated": now,
         "stats": {
@@ -244,6 +270,7 @@ def export(db):
         "best": [_row(r, now) for r in _diverse(_cards(active), 40)],
         "servers": [_row(r, now) for r in _servers(active)],
         "street": street,
+        "fam": fam,
         "snipes": snipes[:12],
         "unknown": [{"title": r["title"][:80], "src": r["source"],
                      "usd": r["usd"], "url": r["url"]} for r in unknown[:20]],
