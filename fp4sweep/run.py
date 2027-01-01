@@ -121,10 +121,15 @@ def _street_rows(active) -> list:
     A card family whose live verified rows are all complete machines gets no
     street row: "no verified card price" is the honest answer."""
     single, any_ = {}, {}
-    for r in _cards(active):  # active is cheapest-first
+    for r in _cards(active):
         any_.setdefault(r["product"], r)
         if (r["units"] or 1) == 1:
-            single.setdefault(r["product"], r)
+            # cheapest SINGLE CARD in dollars: active is ordered by landed
+            # $/GB, which picks a dearer bigger card over a cheaper
+            # smaller-capacity one when capacities differ inside a family
+            cur = single.get(r["product"])
+            if cur is None or (r["landed_usd"] or 0.0) < (cur["landed_usd"] or 0.0):
+                single[r["product"]] = r
     return [single.get(p) or any_[p] for p in any_]
 
 
@@ -287,6 +292,15 @@ def export(db):
         if not dup:
             dset.add(dkey)
             lst.setdefault(p, []).append(dict(row, w=bool(r["whole"])))
+        # cheapest brand-new verified listing per family (Waleed 2027-01-01:
+        # "listed also include the prices for brand new items where they are
+        # available to purchase"): condition-flagged new, not blank/used
+        cond = (r["condition"] or "").lower()
+        if not r["whole"] and ("new" in cond) and ("renew" not in cond):
+            per = (r["landed_usd"] or r["usd"] or 0.0) / max(r["units"] or 1, 1)
+            cur = d.get("newp")
+            if per > 0 and (cur is None or per < cur["_per"]):
+                d["newp"] = dict(row, w=False, _per=per, c="new")
     for p, rows in lst.items():
         rows.sort(key=lambda x: (x["l"] or x["p"] or 1e18) / max(x["n"] or 1, 1))
 
@@ -297,6 +311,8 @@ def export(db):
     if os.path.exists(nsrc_path):
         nsrc = yaml.safe_load(open(nsrc_path).read()) or {}
     for fp_, d in fam.items():
+        if d.get("newp"):
+            d["newp"].pop("_per", None)
         e = nsrc.get(fp_) or {}
         d["nw"] = e.get("new") or []
         d["qt"] = e.get("quotes") or []
