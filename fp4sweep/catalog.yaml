@@ -96,6 +96,7 @@
   floor_usd: 1900
   reject: ["laptop", "notebook", "mobile", "5090\\s*d\\b", "ノート", "ゲーミングノート", "legion", "blade 16", "strix scar", "zephyrus"]
   patterns:
+    - "\\b5090\\b"
     - "rtx\\s*5090"
     - "geforce\\s*5090"
 - id: rtxspark
@@ -675,6 +676,8 @@
 - id: rx9070
   name: Radeon RX 9070 16GB
   vram: 16
+  min_vram: 16
+                 # 16GB family: the 24 default gate would never match it
   fp: fp8
   floor_usd: 450
   patterns:
@@ -683,6 +686,8 @@
 - id: rx9070xt
   name: Radeon RX 9070 XT 16GB
   vram: 16
+  min_vram: 16
+                 # 16GB family: the 24 default gate would never match it
   fp: fp8
   floor_usd: 450
   patterns:
@@ -916,6 +921,8 @@
 - id: tenstorrent
   name: Tenstorrent card
   vram: 32
+  min_vram: 12
+                 # 12GB family: the 24 default gate would never match it
   fp: fp8
   bw: 512
   floor_usd: 800
@@ -926,6 +933,7 @@
     - "wormhole\\W{0,3}n[13]"
     - "\\bp1(?:00a|50[abc])\\b"   # the vendor store titles cards "p150b", "p100a"
     - "\\bn[13]00s\\b"
+    - "\\bn150s\\b"
     - "quietbox"
   vram_overrides:
     - ["quietbox.{0,6}2|quietbox.{0,20}blackhole", 128]   # 4x p150
@@ -963,6 +971,8 @@
 - id: macmini
   name: Mac mini (M-Pro)
   vram: 16   # below MIN_VRAM: only a title naming 24GB+ makes the board
+  min_vram: 16
+                 # 16GB family: the 24 default gate would never match it
   fp: fp16
   bw: 307   # M5 Pro; the M6 base chip runs 153-170 GB/s (apple.com specs)
   floor_usd: 700
@@ -1008,6 +1018,8 @@
 - id: rtx5080
   name: RTX 5080 16GB
   vram: 16
+  min_vram: 16
+                 # 16GB family: the 24 default gate would never match it
   fp: fp4
   floor_usd: 400
   patterns:
@@ -1015,6 +1027,8 @@
 - id: rtx5070ti
   name: RTX 5070 Ti 16GB
   vram: 16
+  min_vram: 16
+                 # 16GB family: the 24 default gate would never match it
   fp: fp4
   floor_usd: 300
   patterns:
@@ -1022,13 +1036,18 @@
 - id: rtx5070
   name: RTX 5070 12GB
   vram: 12
+  min_vram: 12
+                 # 12GB family: the 24 default gate would never match it
   fp: fp4
   floor_usd: 200
   patterns:
+    - "rtx\\s*5070(?!\\s*ti)"
     - "\\b5070\\b(?!\\s*ti)"
 - id: rtx4080
   name: RTX 4080 16GB
   vram: 16
+  min_vram: 16
+                 # 16GB family: the 24 default gate would never match it
   fp: fp8
   floor_usd: 250
   patterns:
@@ -1037,6 +1056,8 @@
 - id: rtx4080s
   name: RTX 4080 Super 16GB
   vram: 16
+  min_vram: 16
+                 # 16GB family: the 24 default gate would never match it
   fp: fp8
   floor_usd: 250
   patterns:
@@ -1046,6 +1067,8 @@
 - id: rx7900xt
   name: RX 7900 XT 20GB
   vram: 20
+  min_vram: 20
+                 # 20GB family: the 24 default gate would never match it
   fp: fp16
   bw: 800
   floor_usd: 250
@@ -1055,6 +1078,8 @@
 - id: t4
   name: Tesla T4 16GB
   vram: 16
+  min_vram: 16
+                 # 16GB family: the 24 default gate would never match it
   fp: fp16
   floor_usd: 120
   patterns:
@@ -1062,6 +1087,8 @@
 - id: p100
   name: Tesla P100 16GB
   vram: 16
+  min_vram: 16
+                 # 16GB family: the 24 default gate would never match it
   fp: fp32
   floor_usd: 80
   reject: ["tenstorrent"]
@@ -1091,6 +1118,8 @@
 - id: flex170
   name: Intel Data Center GPU Flex 170 16GB
   vram: 16
+  min_vram: 16
+                 # 16GB family: the 24 default gate would never match it
   fp: fp16
   floor_usd: 150
   patterns:
@@ -1098,6 +1127,8 @@
 - id: flex140
   name: Intel Data Center GPU Flex 140 12GB
   vram: 12
+  min_vram: 12
+                 # 12GB family: the 24 default gate would never match it
   fp: fp16
   floor_usd: 120
   patterns:
@@ -1172,3 +1203,73 @@
     - ["128\\s*g", 128]
     - ["192\\s*g", 192]
     - ["512\\s*g", 512]
+
+# ---- added 2027-01-02 (gpuhunt run 18): unknown-lane families ----
+- id: wx9100
+  name: Radeon Pro WX 9100 16GB
+  vram: 16
+  min_vram: 16
+                 # 16GB family: the 24 default gate would never match it
+  fp: fp16
+  floor_usd: 250
+  patterns:
+    - "wx\\s*9100"
+  note: "Vega 20 workstation card; bandwidth unverified so blank"
+- id: quadrtx4000
+  name: Quadro RTX 4000 8GB
+  vram: 8
+  min_vram: 8
+  fp: fp16
+  floor_usd: 120
+  patterns:
+    - "quadro\\s*rtx\\s*4000"
+    - "\\bquadro\\s*4000\\b"
+  note: "Turing workstation card below the 24GB default gate; min_vram 8"
+
+# ---- added 2027-01-02 (gpuhunt run 18): whole-PC unknown-lane families ----
+- id: rtx5060ti
+  name: RTX 5060 Ti 16GB
+  vram: 16
+  min_vram: 16
+  fp: fp4
+  floor_usd: 300
+  patterns:
+    - "5060\\s*ti"
+  note: "Blackwell mid-range; whole gaming PCs listing it land here as rigs"
+- id: rtx4070
+  name: RTX 4070 12GB
+  vram: 12
+  min_vram: 12
+  fp: fp16
+  floor_usd: 250
+  patterns:
+    - "\\brtx\\s*4070(?!\\s*(?:super|ti))"
+    - "\\bgeforce\\s*4070(?!\\s*(?:super|ti))"
+  note: "Ada mid-range; same whole-PC reason"
+- id: rtx5060
+  name: RTX 5060 8GB
+  vram: 8
+  min_vram: 8
+  fp: fp4
+  floor_usd: 200
+  patterns:
+    - "5060(?!\\s*ti)"
+  note: "Blackwell entry card; whole gaming PCs listing it land here as rigs"
+- id: rtx4070ti
+  name: RTX 4070 Ti 12GB
+  vram: 12
+  min_vram: 12
+  fp: fp16
+  floor_usd: 300
+  patterns:
+    - "4070\\s*ti"
+  note: "Ada upper-mid; whole gaming PCs listing it land here as rigs"
+- id: rtx4060
+  name: RTX 4060 8GB
+  vram: 8
+  min_vram: 8
+  fp: fp16
+  floor_usd: 150
+  patterns:
+    - "4060(?!\\s*ti)"
+  note: "Ada entry card; 8GB so below every default gate"
